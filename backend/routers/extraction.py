@@ -1,4 +1,4 @@
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import APIRouter, UploadFile, File, Form, HTTPException
 from models.schemas import ExtractionResponse
 from services.vision import (
     validate_file, 
@@ -12,7 +12,7 @@ from database import save_medical_data
 router = APIRouter()
 
 @router.post("/extract", response_model=ExtractionResponse)
-async def extract(file: UploadFile = File(...)):
+async def extract(file: UploadFile = File(...), patient_name: str = Form(default="")):
     """
     Reads file, extracts complex medical data using AI, and saves to SQLite.
     If this patient already exists in the database, the new tests are appended.
@@ -72,7 +72,9 @@ async def extract(file: UploadFile = File(...)):
         parsed = parse_llm_response(result["content"])
 
         # ---------------- SAVE TO DATABASE ---------------- #
-        if isinstance(parsed, dict) and "patient" in parsed:
+        if isinstance(parsed, dict) and isinstance(parsed.get("patient"), dict):
+            if patient_name.strip():
+                parsed["patient"]["name"] = patient_name.strip()
             save_medical_data(parsed)
 
         return ExtractionResponse(
