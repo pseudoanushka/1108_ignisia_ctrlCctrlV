@@ -2,7 +2,7 @@
   <img src="https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white" />
   <img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" />
   <img src="https://img.shields.io/badge/Groq-FF6600?style=for-the-badge&logo=groq&logoColor=white" />
-  <img src="https://img.shields.io/badge/Qdrant-DC382D?style=for-the-badge&logo=qdrant&logoColor=white" />
+  <img src="https://img.shields.io/badge/Chroma-DB-7B61FF?style=for-the-badge" />
   <img src="https://img.shields.io/badge/LangChain-1C3C3C?style=for-the-badge&logo=langchain&logoColor=white" />
   <img src="https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" />
 </p>
@@ -74,7 +74,7 @@ The platform bridges the critical gap between complex medical data and human und
 
 ### 📚 RAG (Retrieval-Augmented Generation)
 - Indexed medical PDFs: sepsis protocols, early warning scores, organ dysfunction guidelines
-- Vector search via **Qdrant** with `sentence-transformers/all-MiniLM-L6-v2` embeddings
+- Local persistent vector search via **Chroma** with `sentence-transformers/all-MiniLM-L6-v2` embeddings
 - Auto-generated search queries from clinical findings for targeted retrieval
 - Final reports cite specific guideline sources for clinical validation
 
@@ -94,17 +94,40 @@ The platform bridges the critical gap between complex medical data and human und
 
 ## 🏗 Architecture Diagram
 
-<p align="center">
-  <img src="docs/architechturaldiagram.jpeg" alt="Jeevan System Architecture Diagram" width="100%" />
-</p>
+```mermaid
+flowchart LR
+    UI[HTML dashboards] --> API[FastAPI backend]
+    API --> SQLite[(SQLite patient and test data)]
+    API --> Vision[Report image extraction]
+    API --> Agents[Agno reasoning agents]
+    API --> Chief[Clinical report agent]
+    Vision --> Groq[Groq API]
+    Agents --> Groq
+    Chief --> Groq
+    Agents --> RAG[Guideline retrieval]
+    Chief --> RAG
+    RAG --> Groq
+    RAG --> Embed[MiniLM embeddings]
+    Embed --> Chroma[(Local Chroma index)]
+```
 
 ---
 
 ## 🔄 Workflow Diagram
 
-<p align="center">
-  <img src="docs/workflow.jpeg" alt="Jeevan Application Workflow Diagram" width="100%" />
-</p>
+```mermaid
+flowchart TD
+    Upload[Upload report image] --> Vision[Groq vision extraction]
+    Vision --> Save[Save patient and tests in SQLite]
+    Request[Request clinical reasoning] --> Load[Load patient history from SQLite]
+    Load --> Agents[Agno agents analyze the history]
+    Agents --> Queries[Groq creates guideline search queries]
+    Queries --> Embed[MiniLM embeds the queries]
+    Embed --> Search[Search indexed guideline chunks]
+    Chroma[(Local Chroma index)] --> Search
+    Search --> Final[Groq prepares the cited report]
+    Final --> Family[Create family summary and Hindi translation]
+```
 
 ---
 
@@ -116,7 +139,7 @@ The platform bridges the critical gap between complex medical data and human und
 | **Vision AI** | Groq + LLaMA 4 Scout 17B | Medical report image extraction |
 | **Multi-Agent Reasoning** | Agno Framework + GPT-OSS-120B | Clinical data analysis team |
 | **Chief Agent LLM** | Groq + GPT-OSS-20B | Senior doctor-level reasoning |
-| **RAG Vector DB** | Qdrant (Cloud/Local) | Medical guideline retrieval |
+| **RAG Vector DB** | Chroma (local persistent storage) | Medical guideline retrieval |
 | **Embeddings** | HuggingFace `all-MiniLM-L6-v2` | Semantic document search |
 | **Document Processing** | LangChain + PyPDF | PDF loading, splitting, indexing |
 | **Database** | SQLite | Patient & test data persistence |
@@ -169,7 +192,7 @@ Patient Name (input)
 ├──────────────────────────────────────────────────────────┤
 │ Step 3: RAG Augmentation                                 │
 │   ├─ Generate targeted search queries from findings      │
-│   ├─ Vector search in Qdrant (medical PDFs)              │
+│   ├─ Vector search in Chroma (medical PDFs)               │
 │   └─ LLM synthesizes final report with guideline cites   │
 ├──────────────────────────────────────────────────────────┤
 │ Step 4: Family Communication                             │
@@ -292,7 +315,6 @@ Chief Agent LLM Prompt (Senior ICU Doctor role):
 
 - **Python 3.10+**
 - **Groq API Key** (for LLM inference — [console.groq.com](https://console.groq.com))
-- **Qdrant instance** (cloud or local — [qdrant.tech](https://qdrant.tech))
 - **Git**
 
 ### 1. Clone the Repository
@@ -326,18 +348,18 @@ Create a `.env` file in the project root:
 
 ```env
 GROQ_API_KEY=your_groq_api_key_here
-QDRANT_URL=https://your-qdrant-cluster.cloud.qdrant.io:6333
-QDRANT_API_KEY_CLOUD=your_qdrant_api_key_here
 ```
 
-### 5. Index Medical Guidelines (First-Time Only)
+The RAG index is stored locally in `backend/chroma_db`; no vector database account or service is required.
+
+### 5. Index Medical Guidelines
 
 ```bash
 cd backend
 python -m tools.RAG.indexing
 ```
 
-This indexes the medical PDF documents into the Qdrant vector store.
+This creates or rebuilds the local Chroma index from the medical PDFs in `backend/tools/RAG/DATA/`. Rerunning the command replaces the existing `ICU_RAG` collection.
 
 ### 6. Start the Backend Server
 
@@ -369,8 +391,6 @@ open frontend_stiched/login.html
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `GROQ_API_KEY` | ✅ | API key for Groq LLM inference (vision + reasoning + translation) |
-| `QDRANT_URL` | ✅ | URL of your Qdrant vector database instance |
-| `QDRANT_API_KEY_CLOUD` | ✅ | API key for Qdrant cloud authentication |
 
 ---
 

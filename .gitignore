@@ -10,6 +10,7 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 *.db
+backend/chroma_db/
 # Node
 node_modules/
 dist/

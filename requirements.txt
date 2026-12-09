@@ -8,8 +8,8 @@ python-multipart
 agno
 langchain
 langchain-community
-langchain-qdrant
+langchain-chroma
 langchain-huggingface
-qdrant-client
+chromadb>=1.5.3
 sentence-transformers
 pypdf

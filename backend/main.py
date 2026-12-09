@@ -1,4 +1,4 @@
-# ── Load .env from project root before any module (Groq/Qdrant) reads env vars
+# ── Load .env from project root before any module reads environment variables
 import os
 from pathlib import Path
 from dotenv import load_dotenv

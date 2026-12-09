@@ -1,8 +1,9 @@
 import os
 import re
+from pathlib import Path
 from dotenv import load_dotenv
 from langchain_huggingface.embeddings import HuggingFaceEmbeddings
-from langchain_qdrant import QdrantVectorStore
+from langchain_chroma import Chroma
 from groq import Groq
 
 # Load API Keys
@@ -10,20 +11,25 @@ load_dotenv()
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 MODEL_ID = "openai/gpt-oss-120b" # upgraded model for complex medical generation
-QDRANT_URL = os.getenv("QDRANT_URL","http://localhost:6366")
 COLLECTION_NAME = "ICU_RAG"
+CHROMA_DB_PATH = Path(__file__).resolve().parents[2] / "chroma_db"
+
+if not CHROMA_DB_PATH.exists():
+    raise RuntimeError(
+        f"Local Chroma index not found at {CHROMA_DB_PATH}. "
+        "From the backend folder, run: python -m tools.RAG.indexing"
+    )
 
 # Embeddings
 embedding_model = HuggingFaceEmbeddings(
     model_name="sentence-transformers/all-MiniLM-L6-v2"
 )
 
-# Vector DB
-vector_db = QdrantVectorStore.from_existing_collection(
-    url=QDRANT_URL,
-    api_key=os.getenv("QDRANT_API_KEY_CLOUD"),
+# Local persistent vector store
+vector_db = Chroma(
     collection_name=COLLECTION_NAME,
-    embedding=embedding_model,
+    embedding_function=embedding_model,
+    persist_directory=str(CHROMA_DB_PATH),
 )
 
 # LLM Client
