@@ -9,7 +9,7 @@ The intended first study uses public adult ICU data only.
 | 1. Introduction and research questions | Intended use, contribution, falsifiable hypotheses | Outline below |
 | 2. Background and related work | MATERIAL, sepsis prediction, external validation, QNX | Pending synthesis |
 | 3. Mathematical formulation | Information, outcomes, predictions, alerts, evaluation, execution contracts | [Draft v0.1](03_mathematical_model.md) |
-| 4. Data and cohort construction | Dataset audit, label adapter, split manifest | Not implemented |
+| 4. Data and cohort construction | Dataset audit, label adapter, split manifest | [Specification and native-benchmark adapter implemented](04_data_and_cohort.md); actual-data audit pending |
 | 5. Methods | Replay, baselines, calibration, alert policy | Not implemented |
 | 6. Experimental design | Locked evaluation, uncertainty, ablations | Protocol exists; experiments not run |
 | 7. Results | Clinical prediction and runtime measurements, reported separately | No results |
@@ -39,3 +39,12 @@ and clinical utility from runtime performance. Unresolved clinical parameters
 remain explicitly unset. Review the formulation before implementing the data adapter.
 
 See also the [feasibility protocol](../validation/README.md).
+
+## Module 2 implementation status
+
+The [PhysioNet adapter](../validation/physionet2019.py) validates local labeled
+records, separates covariates from labels, applies an explicit adult-record cohort
+rule, and builds reproducible site-aware manifests. Fourteen synthetic tests pass,
+including command-line success/failure and overwrite protection. No real cohort
+has been processed. Person-level independence, prospective availability and clinical
+onset remain unverified. The next module is chronological replay and causal features.
