@@ -1,0 +1,41 @@
+# Jeevan-RT research manuscript and progress
+
+This directory develops the project in research-paper order. Documents are
+versioned specifications, not claims of completed experiments or clinical approval.
+The intended first study uses public adult ICU data only.
+
+| Paper section / module | Deliverable | Status |
+| --- | --- | --- |
+| 1. Introduction and research questions | Intended use, contribution, falsifiable hypotheses | Outline below |
+| 2. Background and related work | MATERIAL, sepsis prediction, external validation, QNX | Pending synthesis |
+| 3. Mathematical formulation | Information, outcomes, predictions, alerts, evaluation, execution contracts | [Draft v0.1](03_mathematical_model.md) |
+| 4. Data and cohort construction | Dataset audit, label adapter, split manifest | Not implemented |
+| 5. Methods | Replay, baselines, calibration, alert policy | Not implemented |
+| 6. Experimental design | Locked evaluation, uncertainty, ablations | Protocol exists; experiments not run |
+| 7. Results | Clinical prediction and runtime measurements, reported separately | No results |
+| 8. Discussion and limitations | Generalization, missing timestamps, clinical applicability | To expand from model limitations |
+| 9. Conclusion and reproducibility | Supported claims, artifacts, next evidence gates | Pending results |
+
+## Research questions
+
+1. Does a model trained using only available-at-prediction information retain
+   useful performance on a held-out hospital relative to a simple baseline?
+2. What sensitivity, warning-time, coverage, and alert-burden tradeoffs result from
+   an explicitly defined alert policy?
+3. Which apparent gains depend on outcome definitions, missingness, or clinical
+   workflow proxies, and which can the available dataset actually investigate?
+4. Later: can a QNX implementation preserve the frozen predictor's numerical and
+   alert behavior while satisfying measured and analyzed execution requirements?
+
+RQ1-RQ3 precede production QNX, VLM, and multilingual integration. Failure to
+support the prediction claim is a valid research result, not a reason to conceal
+negative findings behind other features.
+
+## Module 1 acceptance boundary
+
+The mathematical draft must distinguish causal information availability from
+retrospective outcome knowledge, censoring from negatives, risk from alert policy,
+and clinical utility from runtime performance. Unresolved clinical parameters
+remain explicitly unset. Review the formulation before implementing the data adapter.
+
+See also the [feasibility protocol](../validation/README.md).

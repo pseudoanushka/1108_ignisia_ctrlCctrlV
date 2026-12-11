@@ -244,7 +244,7 @@ Chief Agent LLM Prompt (Senior ICU Doctor role):
 
 ### `POST /extract`
 
-**Request:** `multipart/form-data` with `file` field (image)
+**Request:** `multipart/form-data` with a `file` field (image) and an optional `patient_name` field. If supplied, this name is used for the saved patient record.
 
 **Response:**
 ```json

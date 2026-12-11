@@ -370,7 +370,8 @@
                 const result = await response.json();
 
                 if (response.ok) {
-                    window.location.href = `screen2.html?patient_name=${encodeURIComponent(patientName.value.trim())}`;
+                    const savedPatientName = result.data?.patient?.name?.trim() || patientName.value.trim();
+                    window.location.href = `screen2.html?patient_name=${encodeURIComponent(savedPatientName)}`;
                 } else {
                     throw new Error(result.detail || "Extraction failed");
                 }

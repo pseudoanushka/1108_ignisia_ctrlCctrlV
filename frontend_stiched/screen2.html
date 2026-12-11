@@ -813,7 +813,10 @@
         async function loadData() {
             try {
                 const res = await fetch(`http://127.0.0.1:8000/patient/${encodeURIComponent(patientName)}/chart-data`);
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                if (!res.ok) {
+                    const errorData = await res.json().catch(() => ({}));
+                    throw new Error(errorData.detail || `HTTP ${res.status}`);
+                }
                 const data = await res.json();
 
                 if (!data.success) throw new Error('API returned failure');
@@ -846,10 +849,18 @@
                     const c = document.getElementById(id);
                     if (c) { const ctx = c.parentElement; if (ctx) ctx.innerHTML = `<div style="color:#ef4444;font-size:13px;padding:20px;">Failed to load. ${err.message}</div>`; }
                 });
-                document.getElementById('testCardsGrid').innerHTML = `<div style="grid-column:1/-1;background:#fef2f2;border-radius:12px;padding:20px;text-align:center;color:#dc2626;font-size:13px;font-weight:500;">
-            <div>⚠️ Could not load data from backend</div>
-            <div style="font-size:11px;margin-top:4px;color:#ef4444;">Make sure backend is running at http://127.0.0.1:8000</div>
-        </div>`;
+                const isMissingPatient = err.message.toLowerCase().includes('no data found for patient');
+                const errorCard = document.createElement('div');
+                errorCard.style.cssText = 'grid-column:1/-1;background:#fef2f2;border-radius:12px;padding:20px;text-align:center;color:#dc2626;font-size:13px;font-weight:500;';
+                const errorTitle = document.createElement('div');
+                errorTitle.textContent = isMissingPatient ? 'No reports found for this patient' : 'Could not load chart data';
+                const errorDetail = document.createElement('div');
+                errorDetail.style.cssText = 'font-size:11px;margin-top:4px;color:#ef4444;';
+                errorDetail.textContent = isMissingPatient
+                    ? `Upload a report for ${patientName}, then reopen the dashboard.`
+                    : `Backend/API error: ${err.message}. Check http://127.0.0.1:8000/health`;
+                errorCard.append(errorTitle, errorDetail);
+                document.getElementById('testCardsGrid').replaceChildren(errorCard);
                 document.getElementById('timelineContainer').innerHTML = `<div style="color:#ef4444;font-size:12px;">Failed to load timeline.</div>`;
             }
         }
