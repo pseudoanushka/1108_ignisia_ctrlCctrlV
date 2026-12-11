@@ -11,6 +11,7 @@ __pycache__/
 .pytest_cache/
 *.db
 backend/chroma_db/
+.local_data/
 # Node
 node_modules/
 dist/
