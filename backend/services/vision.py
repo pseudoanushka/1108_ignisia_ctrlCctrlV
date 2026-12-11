@@ -64,7 +64,7 @@ async def call_groq_vision(base64_content: str, prompt: str):
                 }
             ],
             temperature=0.2,
-            max_completion_tokens=1500,
+            max_completion_tokens=1000,
             top_p=1
         )
 

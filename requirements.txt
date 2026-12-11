@@ -13,3 +13,6 @@ langchain-huggingface
 chromadb>=1.5.3
 sentence-transformers
 pypdf
+langgraph
+langchain-groq
+litellm 

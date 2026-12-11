@@ -1,9 +1,13 @@
+<<<<<<< HEAD
 # ── Load .env from project root before any module reads environment variables
+=======
+# ── Load .env from backend or project root before any module (Groq/Qdrant) reads env vars
+>>>>>>> 97f5504a3e513d86713dbd9158c0642b141a7b25
 import os
 from pathlib import Path
 from dotenv import load_dotenv
-_env_path = Path(__file__).parent.parent / ".env"
-load_dotenv(dotenv_path=_env_path, override=False)
+load_dotenv(dotenv_path=Path(__file__).parent / ".env", override=False)
+load_dotenv(dotenv_path=Path(__file__).parent.parent / ".env", override=False)
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
