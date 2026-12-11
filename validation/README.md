@@ -4,9 +4,10 @@ Status: draft research protocol; public datasets only. No clinical validation,
 trained predictor, or deployment approval is implied by this document.
 
 Implementation entry point: [data/cohort specification and usage](../research/04_data_and_cohort.md).
-The native-benchmark adapter and manifest builder are implemented with synthetic
-tests. Real-data audit, chronological replay, model training and clinical evaluation
-remain pending. Incident-event outcome reconstruction is not implemented.
+The native-benchmark adapter, manifest builder, chronological replay and causal
+feature exporter are implemented with synthetic tests. Real-data audit, model
+training and clinical evaluation remain pending. Incident-event outcome
+reconstruction is not implemented. See [replay semantics and usage](../research/05_methods.md).
 
 ## Decision to support
 

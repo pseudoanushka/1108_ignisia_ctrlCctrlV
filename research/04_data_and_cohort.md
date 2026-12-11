@@ -97,7 +97,8 @@ cohort exclusions, deterministic splits, duplicate detection and protected outpu
 They validate software behavior only. Actual source-file auditing remains pending
 until data is available locally. Do not treat synthetic test counts as cohort counts.
 
-The next module will implement chronological replay and causal feature extraction.
-It must explicitly state its row-time availability approximation, expose only input
-prefixes to predictors, and fit preprocessing on training data only. Training,
-incident-event metrics, and QNX deployment are outside this module.
+Chronological replay and causal feature extraction are now implemented in
+[Section 5.1](05_methods.md), with an explicit row-time availability approximation
+and prefix-only input processing. Learned preprocessing remains deferred and must
+be fitted on training data only. Training, incident-event metrics, and QNX deployment
+are outside this data/cohort module.

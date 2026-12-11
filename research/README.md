@@ -10,7 +10,7 @@ The intended first study uses public adult ICU data only.
 | 2. Background and related work | MATERIAL, sepsis prediction, external validation, QNX | Pending synthesis |
 | 3. Mathematical formulation | Information, outcomes, predictions, alerts, evaluation, execution contracts | [Draft v0.1](03_mathematical_model.md) |
 | 4. Data and cohort construction | Dataset audit, label adapter, split manifest | [Specification and native-benchmark adapter implemented](04_data_and_cohort.md); actual-data audit pending |
-| 5. Methods | Replay, baselines, calibration, alert policy | Not implemented |
+| 5. Methods | Replay, baselines, calibration, alert policy | [Replay and causal features implemented](05_methods.md); learning and alert evaluation pending |
 | 6. Experimental design | Locked evaluation, uncertainty, ablations | Protocol exists; experiments not run |
 | 7. Results | Clinical prediction and runtime measurements, reported separately | No results |
 | 8. Discussion and limitations | Generalization, missing timestamps, clinical applicability | To expand from model limitations |
@@ -47,4 +47,18 @@ records, separates covariates from labels, applies an explicit adult-record coho
 rule, and builds reproducible site-aware manifests. Fourteen synthetic tests pass,
 including command-line success/failure and overwrite protection. No real cohort
 has been processed. Person-level independence, prospective availability and clinical
-onset remain unverified. The next module is chronological replay and causal features.
+onset remain unverified.
+
+## Module 3 implementation status
+
+The [replay module](../validation/replay.py) processes one observation row at a time,
+retains explicit missingness and measurement age, and computes historical window
+statistics without accessing future rows or labels. Exports are bound to a selected
+manifest split and verified source hashes. The default versioned schema contains
+522 features; this is a research configuration, not a clinically validated feature
+set. All 30 validation tests pass (14 adapter tests and 16 replay/export tests).
+
+No imputation or scaling is fitted here. Actual-data auditing and prospective
+availability remain unresolved. The next module is training-only preprocessing and
+a logistic-regression benchmark baseline, with tuning and external data kept out of
+fitting. No predictions, clinical performance results, or alerts have been generated.
