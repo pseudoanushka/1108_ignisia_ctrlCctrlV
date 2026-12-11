@@ -10,7 +10,7 @@ The intended first study uses public adult ICU data only.
 | 2. Background and related work | MATERIAL, sepsis prediction, external validation, QNX | Pending synthesis |
 | 3. Mathematical formulation | Information, outcomes, predictions, alerts, evaluation, execution contracts | [Draft v0.1](03_mathematical_model.md) |
 | 4. Data and cohort construction | Dataset audit, label adapter, split manifest | [Specification and native-benchmark adapter implemented](04_data_and_cohort.md); actual-data audit pending |
-| 5. Methods | Replay, baselines, calibration, alert policy | [Replay and causal features implemented](05_methods.md); learning and alert evaluation pending |
+| 5. Methods | Replay, baselines, calibration, alert policy | [Replay and logistic baseline implemented](05_methods.md); real-data training, calibration and alert evaluation pending |
 | 6. Experimental design | Locked evaluation, uncertainty, ablations | Protocol exists; experiments not run |
 | 7. Results | Clinical prediction and runtime measurements, reported separately | No results |
 | 8. Discussion and limitations | Generalization, missing timestamps, clinical applicability | To expand from model limitations |
@@ -56,9 +56,24 @@ retains explicit missingness and measurement age, and computes historical window
 statistics without accessing future rows or labels. Exports are bound to a selected
 manifest split and verified source hashes. The default versioned schema contains
 522 features; this is a research configuration, not a clinically validated feature
-set. All 30 validation tests pass (14 adapter tests and 16 replay/export tests).
+set. This module contributes 16 tests alongside 14 adapter tests.
 
 No imputation or scaling is fitted here. Actual-data auditing and prospective
-availability remain unresolved. The next module is training-only preprocessing and
-a logistic-regression benchmark baseline, with tuning and external data kept out of
-fitting. No predictions, clinical performance results, or alerts have been generated.
+availability remain unresolved. Training-only preprocessing is implemented in
+module 4 below. No clinical performance results or alerts have been generated.
+
+## Module 4 implementation status
+
+The [baseline module](../validation/baseline.py) verifies frozen training sources,
+replays inputs, fits training-only median imputation and weighted scaling, and
+trains encounter-balanced logistic regression. A JSON artifact preserves schema,
+preprocessing, coefficients and provenance without pickle. Calibration and clinical
+deployment are explicitly disabled as claims. Synthetic tests exercise held-out
+isolation, weights, label alignment, nonconvergence and prediction equivalence.
+
+All 43 tests pass: 14 adapter, 16 replay/export, and 13 baseline tests. Baseline
+dependencies are isolated in `validation/requirements.txt` and require Python 3.11+.
+The trainer is in-memory with an explicit row limit; it never silently subsamples.
+Only synthetic fits have been run. Actual-data audit and real-data fitting remain
+pending. Next: split-aware prediction and benchmark evaluation, then calibration
+using the designated calibration partition. Neither step establishes clinical utility.

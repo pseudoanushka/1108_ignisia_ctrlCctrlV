@@ -143,6 +143,9 @@ counts. No pickle deserialization is needed. The prediction helper checks the
 schema and uses frozen parameters. Outputs are uncalibrated benchmark probabilities,
 not sepsis diagnoses or deployable alarm thresholds. No outcome metrics are claimed.
 
+Use Python 3.11+ for the pinned offline baseline dependencies (tested here on
+Python 3.14). These requirements are separate from the application backend.
+
 ```powershell
 python -m pip install -r validation/requirements.txt
 python -m validation.baseline --manifest .local_data/physionet2019/manifest.json --site-a .local_data/physionet2019/A --output .local_data/physionet2019/baseline.json
