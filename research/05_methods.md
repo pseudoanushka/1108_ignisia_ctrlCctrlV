@@ -1,0 +1,103 @@
+# 5. Methods
+
+## 5.1 Chronological replay and causal features (module 3)
+
+Version 0.1, 12 December 2026. This implementation supports the native benchmark
+contract in Section 4. It produces feature snapshots, not predictions or alerts.
+
+### Information boundary
+
+Replay consumes one `ObservationRow` at a time in increasing, consecutive ICULOS
+order. At hour t, only the current and earlier rows affect the snapshot. Neither
+SepsisLabel, record length, final diagnosis, site, nor file identity enters the
+numeric feature vector. Labels remain in the separate source record for a future
+evaluation join. Each encounter starts with fresh replay state.
+
+This is causal **under the benchmark assumption that a row becomes available at
+its ICULOS hour**. Actual specimen, result-release, and correction times are absent;
+the implementation cannot establish prospective availability in a hospital. Reading
+the full source file to validate it is not feature access: the extractor receives
+only individual observation rows. It is an API boundary, not an adversarial sandbox.
+
+### Feature definition
+
+The first 34 source covariates (vitals and laboratories) are dynamic variables.
+For each dynamic variable k at hour t, expose:
+
+- `k.last`: latest observed value at or before t, or null if never observed.
+- `k.age_hours`: elapsed benchmark hours since that value, or null if unknown.
+- `k.observed_now`: 1 if a measurement is present in this row, otherwise 0.
+
+`last` is explicitly a historical value, not a current/fresh measurement. There is
+no implicit clinical freshness limit and no replacement of the source observations.
+Age and missingness travel alongside it. A later clinical input gate must decide
+whether it is usable; this module does not declare a patient assessable or low risk.
+
+For each configured window w, retain observed samples with t-w < s <= t. Emit
+`k.w{w}h.count`, `mean`, `std`, `min`, `max`, and `slope`. Missing observations do
+not become zero samples. Empty windows yield count 0 and null statistics. Standard
+deviation is population standard deviation (one sample gives 0). Slope requires at
+least two observations at different hours and is ordinary least squares:
+
+$$
+\operatorname{slope}_{k,w}(t)=
+\frac{\sum_{s\in S_{k,w}}(s-\bar s)(x_{k,s}-\bar x)}
+{\sum_{s\in S_{k,w}}(s-\bar s)^2}.
+$$
+
+Age, Gender, Unit1, Unit2, HospAdmTime and ICULOS are emitted as current-row context
+only, with a missing indicator. Values are not backfilled from later rows. Unit
+flags and measurement patterns may encode workflow; they require ablation in later
+model experiments. Source values/units remain unconverted and physiologically
+unvalidated. This is a benchmark feature schema, not a ready clinical schema.
+
+Default windows are 6 and 24 hours, chosen as **research configuration**, not
+clinically validated lookbacks. Positive integer windows must be unique and sorted.
+The configuration and exact feature order are versioned and hashed. With two
+windows there are 34*(3+6*2)+6*2 = 522 numeric/missing feature positions.
+
+### State and preprocessing
+
+The extractor retains at most the longest window of observed dynamic values plus
+one latest-value record per variable. It emits immutable snapshots. Missing values
+are represented by null, not NaN or infinity. Arithmetic producing nonfinite output
+fails explicitly. Chronology, row width and finite input checks apply even when the
+extractor is called without the PSV adapter; rejected rows do not advance its state.
+
+No dataset-wide statistics are computed. Imputation, scaling, feature selection,
+calibration and learning are deferred to the baseline module, where fitting must be
+restricted to training data. The absence of a fitter here avoids silently fitting
+preprocessing on tuning or external records.
+
+### Manifest-bound feature export
+
+```powershell
+python -m validation.replay --manifest .local_data/physionet2019/manifest.json --site-a .local_data/physionet2019/A --site-b .local_data/physionet2019/B --split train --output .local_data/physionet2019/train.features.jsonl
+python -m unittest discover -s validation/tests -v
+```
+
+An explicit split is required. Only files in that split are opened. Validate each
+selected record against its manifest SHA-256, row count, site and split assignment.
+Reject duplicate manifest record keys and unsafe filenames. Checksums establish
+consistency with the supplied manifest, not trust in its publisher. Hash the entire
+manifest into the output header so later evaluations can pin the same artifact.
+
+The first JSONL line records source-manifest hash, adapter and feature versions,
+split, configuration hash, exact feature order, and the availability approximation.
+Subsequent lines contain record key, hour and ordered feature values; no labels.
+Feature files remain patient-level artifacts and belong in ignored local storage.
+Outputs are exclusively created after processing into a temporary spool; existing
+outputs are not overwritten. A failed export does not leave a usable partial file.
+This is research file handling, not a crash-durable transactional storage system.
+
+### Verification and limits
+
+Synthetic tests must establish prefix invariance under future-row mutation and
+truncation, invariance to labels, exact window boundaries, slope and variability,
+missingness and stale-history behavior, encounter isolation, row validation,
+manifest tamper detection, split isolation, and output protection.
+
+These tests demonstrate software semantics. They do not establish clinical validity,
+absence of workflow-proxy leakage, acceptable alert fatigue, or real-time bounds.
+Actual-data audit remains pending. The next module is training-only preprocessing
+and a logistic-regression baseline; event metrics and clinical alerts remain later.
