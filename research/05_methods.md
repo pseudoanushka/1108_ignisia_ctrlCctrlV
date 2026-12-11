@@ -165,3 +165,63 @@ training, calibration, discrimination evaluation and alert evaluation remain pen
 
 Implementation references: [LogisticRegression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html)
 and [StandardScaler](https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.StandardScaler.html).
+
+## 5.3 Frozen prediction and benchmark evaluation (module 5)
+
+The evaluator requires an explicit manifest split. It never calls fit, updates
+preprocessing, selects a threshold, or infers clinical onset. It verifies the exact
+manifest hash, training-inventory digest, feature configuration/version and column
+order recorded in the model. Only selected split files are read and their hashes,
+row counts and cohort eligibility are checked. Training-set evaluation, if selected,
+is labeled resubstitution; it is not evidence of generalization. Calibration-set
+reports are development diagnostics, not independent evaluation of a future
+calibrator fitted on those records.
+
+Each prediction retains site, record key, ICULOS hour, unchanged benchmark label
+and probability. This artifact contains patient-level information and must stay in
+ignored local storage. The aggregate report and predictions share one exclusively
+created JSON artifact, written only after inference and metric calculation succeed.
+No held-out performance is printed automatically beyond counts and split identity.
+
+Report native-label prevalence, AUROC, average precision (AP), Brier score and
+binary log loss. AP uses the non-interpolated recall-increment-weighted precision
+definition; it is not labeled trapezoidal PR-AUC. Log loss clips probabilities to
+[1e-15, 1-1e-15] solely for numerical logarithms. Brier score uses unmodified
+probabilities. Single-class samples have null AUROC/AP with a reason; prevalence,
+Brier and log loss remain defined. No accuracy or arbitrary 0.5-threshold alarm
+metrics are used.
+
+Provide two explicitly separate estimands: equal weight per prediction row, and
+equal total weight per record (row weight 1/n_i). Report record and row counts,
+records containing positive benchmark labels, and fixed ten-bin reliability data.
+Reliability bins are [0,.1), ... [.9,1], including empty bins with null means.
+These are descriptive calibration diagnostics, not fitted calibration maps.
+
+Optional seeded percentile bootstrap (default 200 replicates) resamples complete
+records with replacement, retaining all their rows. Repeated draws duplicate that
+record's weight; row and record-balanced metrics are recomputed. Report 2.5/97.5
+percentiles, valid-replicate counts, and undefined replicates for each metric. With
+fewer than two records, intervals are unavailable. These exploratory intervals do
+not establish nominal coverage for rare outcomes; 200 draws is a development
+default, not a precision-based clinical sample-size plan. Person identities are
+unverified, so intervals are record-clustered rather than claimed person-clustered.
+
+```powershell
+python -m validation.evaluate --model .local_data/physionet2019/baseline.json --manifest .local_data/physionet2019/manifest.json --site-a .local_data/physionet2019/A --site-b .local_data/physionet2019/B --split tune --output .local_data/physionet2019/tune.evaluation.json
+```
+
+Use external_test only after freezing model/policy decisions. No software guard
+can prevent interpreting repeated external evaluations as tuning; retain evaluation
+history and disclose adaptations. A 100,000-row limit is explicit and never silently
+subsamples. Bootstrap count and seed are saved, as are model/manifest hashes,
+evaluator and package versions. Existing artifacts cannot be overwritten.
+
+All rows receive scores if evaluation completes; this is computational coverage,
+not clinical assessability. Failed records abort the run rather than disappearing
+from metrics. Native-label discrimination is not timely event sensitivity, alerts
+per patient-day, lead time, official challenge utility, or clinical benefit. Those
+require separate evaluators and, for incident outcomes, adequate source data.
+
+Reference: [average_precision_score](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.average_precision_score.html).
+The next module is fitting a calibration map on the designated calibration split
+while keeping its fit diagnostics separate from independent evaluation.
