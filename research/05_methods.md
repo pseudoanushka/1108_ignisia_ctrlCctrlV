@@ -100,4 +100,65 @@ manifest tamper detection, split isolation, and output protection.
 These tests demonstrate software semantics. They do not establish clinical validity,
 absence of workflow-proxy leakage, acceptable alert fatigue, or real-time bounds.
 Actual-data audit remains pending. The next module is training-only preprocessing
-and a logistic-regression baseline; event metrics and clinical alerts remain later.
+and a logistic-regression baseline, implemented in Section 5.2; event metrics and
+clinical alerts remain later.
+
+## 5.2 Training-only preprocessing and logistic regression (module 4)
+
+The training entry point selects only `train` records from the frozen manifest.
+It checks source checksums, row counts and adult-cohort eligibility, then regenerates
+features using the versioned replay implementation. Labels are joined by the same
+source row, never shifted or inferred. Tuning, calibration and external files are
+not opened. This model estimates the native challenge label, including its
+post-onset positives; it does not yet implement the incident-event estimand.
+
+For each input feature, fit a median on observed training rows. An entirely missing
+training column is marked unsupported and its numeric channel stays zero even if
+it is observed later. Append a missing indicator for every column so the schema
+does not change between datasets. The default 522-column schema becomes 1044 model
+inputs. Missingness indicators are not clinical validity flags or an abstention gate.
+
+Impute before fitting weighted training means and population standard deviations.
+Constant numeric channels use scale 1. Standardize only numeric channels; append
+unscaled 0/1 missing indicators. Training medians are row-weighted; scaling and the
+loss use encounter-balanced weights. These differing estimands are deliberate and
+must remain recorded in the artifact. Transformation never refits statistics.
+
+With N training rows, I records, and n_i rows in record i, set
+
+$$w_{it}=\frac{N}{I n_i}.$$
+
+Each record has equal total weight N/I and the average row weight is one. This is
+the encounter-balanced objective of Section 3 with an explicit overall normalization;
+regularization strength depends on that normalization. Fit scikit-learn logistic
+regression with L2 regularization, LBFGS, C=1, tolerance 1e-4 and at most 1000
+iterations by default. These are research defaults, not tuned clinical settings.
+There is no class balancing, oversampling, hyperparameter search or calibration.
+Single-class training sets and nonconvergence fail rather than exporting a model.
+
+Persist a JSON model containing preprocessing arrays, coefficients, intercept,
+feature order/configuration, manifest hash, selected-record inventory digest,
+sample-weight policy, solver settings, package versions and aggregate training
+counts. No pickle deserialization is needed. The prediction helper checks the
+schema and uses frozen parameters. Outputs are uncalibrated benchmark probabilities,
+not sepsis diagnoses or deployable alarm thresholds. No outcome metrics are claimed.
+
+```powershell
+python -m pip install -r validation/requirements.txt
+python -m validation.baseline --manifest .local_data/physionet2019/manifest.json --site-a .local_data/physionet2019/A --output .local_data/physionet2019/baseline.json
+python -m unittest discover -s validation/tests -v
+```
+
+The baseline is in-memory. A default 100,000-row limit fails before allocating the
+matrix, with no automatic truncation or subsampling; full-cohort work may require
+an explicitly larger `--max-rows` and sufficient RAM or a later memory-mapped
+implementation. Multiple dense matrices are used during preprocessing and fitting.
+Artifacts belong in ignored local storage and existing outputs are never overwritten.
+
+Synthetic verification checks frozen preprocessing, missing/constant columns,
+record weights, training-split isolation, label alignment, schema checks, convergence
+failure, finite probabilities, JSON round-trip equivalence and CLI behavior. Real-data
+training, calibration, discrimination evaluation and alert evaluation remain pending.
+
+Implementation references: [LogisticRegression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html)
+and [StandardScaler](https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.StandardScaler.html).

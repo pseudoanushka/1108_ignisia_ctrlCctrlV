@@ -1,0 +1,3 @@
+# Offline baseline dependencies; separate from the application runtime.
+numpy==2.4.3
+scikit-learn==1.9.1
