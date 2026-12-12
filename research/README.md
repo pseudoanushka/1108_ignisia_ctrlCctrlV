@@ -125,3 +125,12 @@ quality gate. It reports valid and malformed records, missingness, cohort exclus
 label counts and record-length summaries per site without exporting patient-level
 values. No local public dataset is present in this repository, so no real-data audit
 or benchmark result is claimed yet.
+
+## Module 9 implementation status
+
+The [benchmark runner](../validation/benchmark.py) now encodes the frozen execution
+order: aggregate audit, native cohort manifest, causal feature exports, training-only
+logistic baseline, reserved-split calibration, and one held-out external evaluation.
+It refuses missing sites and non-empty output directories. Alert thresholds remain a
+separate clinical-policy input and are intentionally not invented by the runner.
+Execution is pending the public dataset.
