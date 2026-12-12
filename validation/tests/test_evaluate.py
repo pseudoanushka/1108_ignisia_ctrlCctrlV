@@ -32,12 +32,12 @@ def fixture(path, age, labels):
 
 class MetricTests(unittest.TestCase):
     def test_known_metrics(self):
-        result = probability_metrics([0, 1, 0, 1], [.1, .4, .35, .8])
+        result = probability_metrics([0, 0, 1, 1], [.1, .4, .35, .8])
         self.assertAlmostEqual(result["auroc"], .75)
         self.assertAlmostEqual(result["average_precision"], 5/6)
-        self.assertAlmostEqual(result["brier"], .133125)
+        self.assertAlmostEqual(result["brier"], .158125)
         self.assertAlmostEqual(result["prevalence"], .5)
-        self.assertAlmostEqual(result["log_loss"], -np.log([.9, .4, .65, .8]).mean())
+        self.assertAlmostEqual(result["log_loss"], -np.log([.9, .6, .35, .8]).mean())
 
     def test_single_class_and_probability_endpoints(self):
         for labels, probabilities in [([0, 0], [0, 1]), ([1, 1], [1, 0])]:
