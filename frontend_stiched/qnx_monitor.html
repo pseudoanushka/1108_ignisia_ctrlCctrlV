@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QNX Monitor | Clinical Precision</title><link rel="stylesheet" href="qnx_monitor.css">
+<script src="qnx_monitor.js" defer></script></head>
+<body><aside><a class="brand" href="/">CP<span>CLINICAL PRECISION</span></a>
+<nav><a class="selected" href="qnx_monitor.html">QNX monitoring</a><a href="screen1.html">Upload reports</a><a href="screen2.html">Report analytics</a></nav>
+<footer><span class="dot"></span> Local development environment</footer></aside>
+<main><header><div><p class="eyebrow">EDGE MONITORING / QNX 8</p><h1>ICU monitoring workspace</h1><p class="sub">Synthetic hourly observations · Native LightGBM inference</p></div>
+<button id="run">Boot QNX & verify</button></header>
+<div class="notice">SIMULATION ONLY · Offline replay for engineering tests. Each point represents one synthetic hour. Waveform and ECG data are unavailable.</div>
+<section class="metrics"><article><span>QNX execution</span><strong id="guest">Not started</strong><small id="verified">Awaiting guest verification</small></article><article><span>Prediction agreement</span><strong id="agreement">—</strong><small>Compared against Python reference</small></article><article><span>Guest mean per row</span><strong id="latency">—</strong><small>QEMU emulation · hardware timing varies</small></article><article><span>Encounter memory</span><strong id="memory">—</strong><small>State only · excludes model and stack</small></article></section>
+<div id="status" role="status" aria-live="polite">Ready to boot the QNX test guest.</div>
+<section class="transport"><div><h2>Encounter replay</h2><p>All three synthetic encounters advance together.</p></div><button id="play" disabled>Play replay</button><input id="scrub" aria-label="Replay position" type="range" min="0" max="71" value="0" disabled><span id="position">0 / 72</span></section>
+<section id="beds" class="beds"><div class="empty">Boot QNX to load verified predictions and notification events.</div></section>
+<section class="events"><div class="section-title"><h2>Notification history</h2><span>Events through the selected replay position</span></div>
+<div class="table-wrap"><table><thead><tr><th>Encounter</th><th>Hour</th><th>Event</th><th>Calibrated score</th></tr></thead><tbody id="events"><tr><td colspan="4">No verified replay loaded.</td></tr></tbody></table></div></section>
+<p class="footnote">0.05 onset threshold · P2 persistence · 0.03 recovery threshold · Peak escalation +0.05. These development settings require further evaluation with the new model.</p></main></body></html>
