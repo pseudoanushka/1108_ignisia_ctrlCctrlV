@@ -151,3 +151,10 @@ candidate grid on tune/development predictions, binds the selected value to the
 source-evaluation hash, and uses a conservative higher-threshold tie-break. Its CLI
 rejects external-test selection. The selected value is a research policy parameter,
 not a clinically approved alarm threshold.
+
+## Module 12 implementation status
+
+The [finalizer](../validation/finalize.py) applies a development-frozen threshold to
+exactly one `external_test` evaluation. It binds the threshold and evaluation hashes,
+records the source split, and explicitly labels the result as non-clinical validation.
+This is the final retrospective benchmark gate; execution awaits the public records.
