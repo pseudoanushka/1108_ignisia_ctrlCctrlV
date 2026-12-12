@@ -172,3 +172,15 @@ The [first aggregate audit and completed-download follow-up](07_first_public_dat
 now cover all 20,336 site A and 20,000 site B records. The frozen local manifest
 contains 556,515 training rows. The current full-matrix trainer cannot fit this
 split under the observed memory budget; training and benchmark results are pending.
+
+## Memory-bounded training option
+
+The [streaming logistic trainer](../validation/streaming.py) replays the entire
+frozen A training split in bounded batches. Its first pass computes training-only
+record-weighted mean and variance after explicit zero imputation; subsequent passes
+fit an averaged, L2-regularized logistic SGD model. It uses the same feature schema,
+manifest binding, and prediction artifact interface as the full-matrix baseline.
+This is a different optimizer and preprocessing rule, so it must be reported as a
+separate model. A GPU is not used. Synthetic integration tests verify that every
+training row is processed and the existing evaluator accepts the resulting artifact.
+Real-data fitting and performance assessment remain pending.
