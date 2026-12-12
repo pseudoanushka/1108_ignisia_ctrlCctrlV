@@ -183,4 +183,10 @@ manifest binding, and prediction artifact interface as the full-matrix baseline.
 This is a different optimizer and preprocessing rule, so it must be reported as a
 separate model. A GPU is not used. Synthetic integration tests verify that every
 training row is processed and the existing evaluator accepts the resulting artifact.
-Real-data fitting and performance assessment remain pending.
+The first real-data fitting attempt completed, but the model did not pass its
+development diagnostics.
+
+The first full-data streaming fit and [development diagnostics](08_first_model_diagnostics.md)
+revealed saturated probabilities and a large loss of discrimination after
+calibration. The trainer has been revised; a new fit and tune check are pending.
+The locked site B evaluation has not been run.

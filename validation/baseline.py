@@ -133,6 +133,11 @@ def transform(x, state: dict) -> np.ndarray:
             raise ValueError("transformation exceeded finite numeric range") from error
     if not np.isfinite(z).all():
         raise ValueError("nonfinite transformed features")
+    clip = state.get("clip")
+    if clip is not None:
+        if type(clip) not in (int, float) or not np.isfinite(clip) or clip <= 0:
+            raise ValueError("invalid preprocessing clip")
+        z = np.clip(z, -clip, clip)
     return np.concatenate((z, missing.astype(float)), axis=1)
 
 
@@ -178,7 +183,7 @@ def fit_baseline(data: TrainingData, c: float = 1.0, max_iter: int = 1000) -> di
 
 
 def predict_probabilities(artifact: dict, values, names: list[str]) -> np.ndarray:
-    if (not isinstance(artifact, dict) or artifact.get("artifact_version") != VERSION
+    if (not isinstance(artifact, dict) or artifact.get("artifact_version") not in {VERSION, "0.2.0"}
             or artifact.get("mode") != "native_benchmark" or artifact.get("fit_split") != "train"):
         raise ValueError("unsupported baseline artifact")
     if names != artifact.get("provenance", {}).get("feature_names"):

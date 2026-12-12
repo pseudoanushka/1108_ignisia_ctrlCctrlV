@@ -15,7 +15,7 @@ from validation.baseline import transform
 from validation.physionet2019 import cohort_exclusion, read_record, write_manifest
 from validation.replay import FeatureConfig, _manifest_entries, feature_names, replay
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 
 def _batches(entries, root, config, batch_rows):
@@ -72,11 +72,11 @@ def train_streaming(manifest_path: Path, site_a: Path, output: Path,
     if not np.isfinite(means).all() or not np.isfinite(scales).all():
         raise ValueError("nonfinite training-only scaling state")
     state = {"median": [0.] * width, "mean": means.tolist(), "scale": scales.tolist(),
-             "all_missing": [False] * width}
+             "all_missing": [False] * width, "clip": 10.0}
     print(f"Preprocessing pass complete: {rows} rows, {len(entries)} records", file=sys.stderr, flush=True)
     # Zero imputation is explicit and consistent at training and inference time.
     model = SGDClassifier(loss="log_loss", penalty="l2", alpha=0.0001,
-                          learning_rate="optimal", random_state=0, average=True)
+                          learning_rate="constant", eta0=0.001, random_state=0, average=True)
     for epoch in range(epochs):
         for x, y, weights in _batches(entries, root, config, batch_rows):
             model.partial_fit(transform(x, state), y, classes=np.array([0, 1]),
@@ -94,7 +94,8 @@ def train_streaming(manifest_path: Path, site_a: Path, output: Path,
                 "intercept": float(model.intercept_[0]),
                 "model_inputs": names + [name + ".missing_indicator" for name in names],
                 "settings": {"algorithm": "SGDClassifier.partial_fit", "loss": "log_loss",
-                             "penalty": "l2", "alpha": 0.0001, "learning_rate": "optimal",
+                             "penalty": "l2", "alpha": 0.0001, "learning_rate": "constant",
+                             "eta0": 0.001, "feature_clip": 10.0,
                              "average": True, "seed": 0, "epochs": epochs,
                              "batch_rows": batch_rows, "imputation": "zero_train_only",
                              "scaling": "record_weighted_zero_imputed_moments"},
