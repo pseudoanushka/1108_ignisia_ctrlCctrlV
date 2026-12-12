@@ -158,3 +158,10 @@ The [finalizer](../validation/finalize.py) applies a development-frozen threshol
 exactly one `external_test` evaluation. It binds the threshold and evaluation hashes,
 records the source split, and explicitly labels the result as non-clinical validation.
 This is the final retrospective benchmark gate; execution awaits the public records.
+
+## Module 13 implementation status
+
+The [uncertainty reporter](../validation/uncertainty.py) extracts the evaluator's
+record-clustered percentile intervals for the locked external split and binds the
+source evaluation hash. It reports the unit as record-level rather than verified
+patient-level evidence; no clinical confidence claim is made.
