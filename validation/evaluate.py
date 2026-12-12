@@ -10,9 +10,9 @@ import numpy as np
 import sklearn
 from sklearn.metrics import average_precision_score, roc_auc_score
 
-from validation.baseline import predict_probabilities
-from validation.physionet2019 import cohort_exclusion, read_record, write_manifest
-from validation.replay import FeatureConfig, SPLITS, _manifest_entries, feature_names, replay
+from baseline import predict_probabilities
+from physionet2019 import cohort_exclusion, read_record, write_manifest
+from replay import FeatureConfig, SPLITS, _manifest_entries, feature_names, replay
 
 VERSION = "0.1.0"
 METRICS = ("prevalence", "auroc", "average_precision", "brier", "log_loss")
