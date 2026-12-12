@@ -12,6 +12,7 @@ __pycache__/
 *.db
 backend/chroma_db/
 .local_data/
+physionet2019/
 # Node
 node_modules/
 dist/
