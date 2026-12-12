@@ -11,6 +11,19 @@ from validation.evaluate import evaluate
 from validation.physionet2019 import build_manifest, write_manifest
 from validation.replay import FeatureConfig, export_features
 
+EXPECTED_FILES = {"A": 20_336, "B": 20_000}
+
+
+def check_official_audit(report: dict) -> None:
+    sites = {site["site"]: site for site in report["sites"]}
+    for name, expected in EXPECTED_FILES.items():
+        site = sites[name]
+        if site["files"] != expected or site["valid_records"] != expected or site["invalid_records"]:
+            raise ValueError(f"site {name}: expected {expected} valid official PSV files; "
+                             f"found {site['files']} files, {site['valid_records']} valid")
+        if site["duplicate_normalized_content_groups"]:
+            raise ValueError(f"site {name}: duplicate normalized content detected")
+
 
 def plan(output: Path) -> dict:
     output = Path(output)
@@ -31,7 +44,9 @@ def run(site_a: Path, site_b: Path, output: Path, seed: str = "jeevan-v1") -> di
         raise ValueError("output directory must be new or empty; frozen artifacts are never overwritten")
     output.mkdir(parents=True, exist_ok=True)
     paths = plan(output)
-    paths["audit"].write_text(json.dumps(audit(site_a, site_b, seed), indent=2) + "\n", encoding="utf-8")
+    report = audit(site_a, site_b, seed)
+    paths["audit"].write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    check_official_audit(report)
     manifest = build_manifest(site_a, site_b, seed)
     write_manifest(manifest, paths["manifest"])
     for split, destination in paths["features"].items():

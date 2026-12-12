@@ -2,10 +2,19 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from validation.benchmark import plan, run
+from validation.benchmark import check_official_audit, plan, run
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_partial_official_download_blocks_training(self):
+        report = {"sites": [
+            {"site": "A", "files": 20322, "valid_records": 20322,
+             "invalid_records": 0, "duplicate_normalized_content_groups": 0},
+            {"site": "B", "files": 20000, "valid_records": 20000,
+             "invalid_records": 0, "duplicate_normalized_content_groups": 0}]}
+        with self.assertRaisesRegex(ValueError, "site A"):
+            check_official_audit(report)
+
     def test_plan_is_deterministic_and_lists_gates(self):
         with tempfile.TemporaryDirectory() as temp:
             paths = plan(Path(temp) / "run")
