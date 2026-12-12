@@ -78,3 +78,35 @@ The calibrated output failed the 1e-9 numerical tolerance on that sample.
 Do not assume identical escalation decisions or target performance.
 The notification state machine, device input adapter and QNX service are
 outside this library.
+
+## LightGBM candidate for QNX 8 x86-64
+
+Open `embedded/LightGBM_QNX8.ipynb` in a fresh Colab CPU runtime. Run all
+cells and select `.local_data/lightgbm_A_colab.zip` at the upload prompt.
+This private input archive contains 20,336 Site A benchmark files. Keep it
+out of Git. Nothing is uploaded by the local packaging command. Rebuilding
+with `python embedded/pack_colab.py` requires the original local manifest
+and training_setA directory. For a newly built ZIP, verify the source and
+update the notebook's archive digest using Get-FileHash. ZIP timestamps
+can change the archive digest. The training code also checks the A-only
+manifest digest and individual source hashes.
+
+The trainer uses the existing causal feature definitions and native labels.
+It fits 100 record-balanced boosting rounds on train only (depth at most 5,
+up to 24 leaves per tree), then fits a new sigmoid on calibration only.
+The tree path preserves missing values, zeros absolute values below 1e-10
+and rounds inputs to float32. The disk-backed training matrix occupies
+about 1.08 GiB, excluding LightGBM's own allocations. No GPU is required.
+
+The downloaded `qnx_lightgbm_v01.zip` contains a text model, bound sigmoid,
+aggregate report, C sources, generated numeric tree table and build script.
+Export requires host GCC parity on every A-tune row for both probabilities
+(absolute errors below 1e-9) and the 0.05 and 0.03 comparisons. Reported
+utility uses hourly threshold decisions at 0.05. No alert policy is selected.
+If a cell fails, retain the error and avoid using partial artifacts.
+
+Unzip the output into its own folder. From a QNX SDP 8 Windows command
+prompt run `build-trees.cmd` there. Link `build/librisk_trees.a` with libm
+using the same risk_step API. Link only one risk implementation per binary.
+The default build remains logistic. Host parity does not validate QNX
+execution, target timing, notification performance or clinical use.
