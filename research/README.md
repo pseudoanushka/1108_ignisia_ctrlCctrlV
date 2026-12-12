@@ -168,7 +168,7 @@ patient-level evidence; no clinical confidence claim is made.
 
 ## Initial public dataset inspection
 
-The [first aggregate audit](07_first_public_data_audit.md) found 20,322 valid
-site A records against 20,336 expected. Site B has all 20,000 records. Training
-and external benchmark evaluation are blocked until site A is complete and the
-audit is repeated.
+The [first aggregate audit and completed-download follow-up](07_first_public_data_audit.md)
+now cover all 20,336 site A and 20,000 site B records. The frozen local manifest
+contains 556,515 training rows. The current full-matrix trainer cannot fit this
+split under the observed memory budget; training and benchmark results are pending.
