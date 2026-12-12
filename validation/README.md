@@ -4,9 +4,10 @@ Status: draft research protocol; public datasets only. No clinical validation,
 trained predictor, or deployment approval is implied by this document.
 
 Implementation entry point: [data/cohort specification and usage](../research/04_data_and_cohort.md).
-The native-benchmark adapter, manifest builder, replay, feature exporter and
-training-only logistic baseline are implemented with synthetic tests. Real-data
-audit, real-data fitting, calibration and clinical evaluation remain pending.
+The native-benchmark adapter, manifest builder, replay, feature exporter,
+training-only logistic baseline, frozen evaluator and reserved-split calibrator
+are implemented with synthetic tests. Real-data audit, real-data fitting,
+calibration-quality assessment and clinical evaluation remain pending.
 Incident-event outcome reconstruction is not implemented. See
 [methods and usage](../research/05_methods.md). The offline baseline environment
 requires Python 3.11+ and `pip install -r validation/requirements.txt`; application

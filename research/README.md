@@ -10,7 +10,7 @@ The intended first study uses public adult ICU data only.
 | 2. Background and related work | MATERIAL, sepsis prediction, external validation, QNX | Pending synthesis |
 | 3. Mathematical formulation | Information, outcomes, predictions, alerts, evaluation, execution contracts | [Draft v0.1](03_mathematical_model.md) |
 | 4. Data and cohort construction | Dataset audit, label adapter, split manifest | [Specification and native-benchmark adapter implemented](04_data_and_cohort.md); actual-data audit pending |
-| 5. Methods | Replay, baselines, calibration, alert policy | [Replay and logistic baseline implemented](05_methods.md); real-data training, calibration and alert evaluation pending |
+| 5. Methods | Replay, baselines, calibration, alert policy | [Replay, baseline, evaluation and calibration implemented](05_methods.md); real-data experiments and alert evaluation pending |
 | 6. Experimental design | Locked evaluation, uncertainty, ablations | Protocol exists; experiments not run |
 | 7. Results | Clinical prediction and runtime measurements, reported separately | No results |
 | 8. Discussion and limitations | Generalization, missing timestamps, clinical applicability | To expand from model limitations |
@@ -71,9 +71,34 @@ preprocessing, coefficients and provenance without pickle. Calibration and clini
 deployment are explicitly disabled as claims. Synthetic tests exercise held-out
 isolation, weights, label alignment, nonconvergence and prediction equivalence.
 
-All 43 tests pass: 14 adapter, 16 replay/export, and 13 baseline tests. Baseline
+The baseline contributes 13 tests alongside 14 adapter and 16 replay/export tests. Baseline
 dependencies are isolated in `validation/requirements.txt` and require Python 3.11+.
 The trainer is in-memory with an explicit row limit; it never silently subsamples.
 Only synthetic fits have been run. Actual-data audit and real-data fitting remain
-pending. Next: split-aware prediction and benchmark evaluation, then calibration
-using the designated calibration partition. Neither step establishes clinical utility.
+pending. Frozen evaluation and reserved-partition calibration are implemented below.
+Neither step establishes clinical utility.
+
+## Module 5 implementation status
+
+The [evaluator](../validation/evaluate.py) predicts using frozen artifacts and
+verified sources from an explicit split. Reports include row-weighted and
+record-balanced probability metrics, reliability bins and record-clustered bootstrap
+intervals. Native-label metrics are distinct from clinical event and alert metrics.
+Fourteen evaluator tests cover reference calculations, split isolation, source and
+schema checks, undefined metrics and output protection.
+
+## Module 6 implementation status
+
+The [calibration module](../validation/calibration.py) fits a separate nonnegative-
+slope sigmoid map on the calibration partition, preserving the baseline. Model,
+manifest and reserved-inventory hashes bind the map to its inputs. Evaluation can
+apply the map while retaining raw probabilities and both sets of metrics. Reports
+on the fitting partition explicitly identify resubstitution.
+
+All 68 validation tests pass: 14 adapter, 16 replay/export, 13 baseline,
+14 evaluation and 11 calibration tests. This is software verification on synthetic
+inputs, not evidence of predictive or clinical performance.
+
+Only synthetic data has been used. Real-data auditing, fitting and prospective
+evidence remain pending. Next: alert policy and workload evaluation; do not infer
+incident-event sensitivity or patient-day exposure from shifted benchmark labels.
