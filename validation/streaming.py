@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import platform
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -72,13 +73,15 @@ def train_streaming(manifest_path: Path, site_a: Path, output: Path,
         raise ValueError("nonfinite training-only scaling state")
     state = {"median": [0.] * width, "mean": means.tolist(), "scale": scales.tolist(),
              "all_missing": [False] * width}
+    print(f"Preprocessing pass complete: {rows} rows, {len(entries)} records", file=sys.stderr, flush=True)
     # Zero imputation is explicit and consistent at training and inference time.
     model = SGDClassifier(loss="log_loss", penalty="l2", alpha=0.0001,
                           learning_rate="optimal", random_state=0, average=True)
-    for _ in range(epochs):
+    for epoch in range(epochs):
         for x, y, weights in _batches(entries, root, config, batch_rows):
             model.partial_fit(transform(x, state), y, classes=np.array([0, 1]),
                               sample_weight=weights)
+        print(f"Training epoch {epoch + 1}/{epochs} complete", file=sys.stderr, flush=True)
     if not np.isfinite(model.coef_).all() or not np.isfinite(model.intercept_).all():
         raise ValueError("nonfinite streamed model")
     provenance = {"manifest_sha256": hashlib.sha256(raw).hexdigest(),
