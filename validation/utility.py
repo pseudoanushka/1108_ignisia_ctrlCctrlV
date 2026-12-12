@@ -10,6 +10,21 @@ DT_EARLY, DT_OPTIMAL, DT_LATE = -12, -6, 3
 MAX_U_TP, MIN_U_FN, U_FP, U_TN = 1.0, -2.0, -0.05, 0.0
 
 
+def grouped_records(predictions):
+    grouped = defaultdict(list)
+    for row in predictions:
+        probability = row["probability"]
+        if not math.isfinite(probability) or not 0 <= probability <= 1:
+            raise ValueError("evaluation contains an invalid probability")
+        grouped[(row["site"], row["record_id"])].append(row)
+    labels, records = [], []
+    for rows in grouped.values():
+        rows.sort(key=lambda row: row["hour"])
+        labels.append([row["label"] for row in rows])
+        records.append(rows)
+    return labels, records
+
+
 def prediction_utility(labels, predictions) -> float:
     if len(labels) != len(predictions) or not labels:
         raise ValueError("labels and predictions must be nonempty and equally sized")
@@ -65,17 +80,9 @@ def evaluate_report(evaluation: Path, threshold: float) -> dict:
     if not 0 <= threshold <= 1:
         raise ValueError("threshold must be in [0, 1]")
     report = json.loads(Path(evaluation).read_text(encoding="utf-8"))
-    grouped = defaultdict(list)
-    for row in report.get("predictions", []):
-        probability = row["probability"]
-        if not math.isfinite(probability) or not 0 <= probability <= 1:
-            raise ValueError("evaluation contains an invalid probability")
-        grouped[(row["site"], row["record_id"])].append(row)
-    records = []
-    for rows in grouped.values():
-        rows.sort(key=lambda row: row["hour"])
-        records.append(([row["label"] for row in rows],
-                        [int(row["probability"] >= threshold) for row in rows]))
+    labels, grouped = grouped_records(report.get("predictions", []))
+    records = [(label, [int(row["probability"] >= threshold) for row in rows])
+               for label, rows in zip(labels, grouped)]
     return {"utility_version": "0.1.0", "source_evaluation": str(evaluation),
             "threshold": threshold, "metric": "physionet_cinc_2019_normalized_utility",
             **normalized_utility(records)}

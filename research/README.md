@@ -143,3 +143,11 @@ challenge's hourly binary predictions, early/optimal/late windows, false-positiv
 penalty, inaction baseline and best-window normalization. It is reported separately
 from AUROC, calibration and Jeevan alert workload; utility is a challenge metric, not
 clinical validation. Threshold selection remains restricted to development data.
+
+## Module 11 implementation status
+
+The [threshold selector](../validation/threshold.py) searches a fixed, deterministic
+candidate grid on tune/development predictions, binds the selected value to the
+source-evaluation hash, and uses a conservative higher-threshold tie-break. Its CLI
+rejects external-test selection. The selected value is a research policy parameter,
+not a clinically approved alarm threshold.
