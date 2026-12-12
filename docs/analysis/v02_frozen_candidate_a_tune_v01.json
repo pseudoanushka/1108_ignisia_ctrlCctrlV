@@ -1,0 +1,38 @@
+{
+  "status": "frozen_after_preregistered_A_tune_sweep",
+  "source_split": "A tune",
+  "source_sha256": "d6720827313e649d72576bb7bddc337ba0224a9e60a7cae138f2905106fc1180",
+  "sweep_artifact": "docs/analysis/v02_final_sweep_a_tune_v01.json",
+  "selected": {
+    "high_threshold": 0.05,
+    "alpha": 0.6,
+    "low_threshold": 0.03,
+    "persistence_high_bins": 2,
+    "recovery_low_bins": 2,
+    "max_missing_gap_hours": 0,
+    "missing_timeout_hours": 6,
+    "cooldown_hours": 6,
+    "cooldown_mode": "episode_only",
+    "escalation_delta": 0.05,
+    "escalation_mode": "peak_exceedance",
+    "relapse": false
+  },
+  "selection": {
+    "eligible_count": 2,
+    "recall_vs_matching_no_gate_percent": 100.0,
+    "repeat_rate_percent": 22.22222222222222,
+    "active_state_utility": 0.08233242323282144,
+    "delivered_utility": 0.0019172249551964585,
+    "alerts": 45,
+    "unique_records_alerted": 35,
+    "post_recovery_onset_alerts": 0,
+    "in_episode_escalation_alerts": 10,
+    "eta": 0.00182960940517381,
+    "tie_break_rule": "eta descending, active-state utility descending, alerts ascending, alpha ascending, episode-only, peak-only"
+  },
+  "limitations": [
+    "Recall is relative to the matching no-post-recovery-gate A-tune comparator, not clinical sensitivity.",
+    "No score recovery occurred for the selected alpha; cooldown mode did not affect its A-tune outcomes.",
+    "Eta is descriptive, not a validated clinical endpoint."
+  ]
+}
