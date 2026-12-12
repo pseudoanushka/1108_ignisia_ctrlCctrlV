@@ -1,0 +1,75 @@
+{
+  "source_sha256": "d6720827313e649d72576bb7bddc337ba0224a9e60a7cae138f2905106fc1180",
+  "model_sha256": "774ef80d0ed5c549f64326e17a36f1d86b1073a50b666e0b53be2c40f8940596",
+  "split": "A tune",
+  "records": 3100,
+  "opportunities": 118851,
+  "threshold": 0.1,
+  "persistence": 2,
+  "cooldown_hours": 6,
+  "checks": {
+    "synthetic_checks_passed": true,
+    "first_alerts_and_unique_records_match": true,
+    "chronology_and_duplicates_checked": true,
+    "complete_hourly_grid": true,
+    "minimum_delivery_gap_checked": true
+  },
+  "results": [
+    {
+      "recovery": null,
+      "delivered_utility": 0.007109608977520133,
+      "raw_utility": 0.040373582227781785,
+      "alerts": 112,
+      "alerts_per_1000": 0.9423563958233419,
+      "unique_records": 16,
+      "repeats": 96,
+      "repeat_percentage": 85.71428571428571,
+      "rearmed_episodes": null,
+      "retained_percent": 100.0,
+      "top5_repeats": 57,
+      "top5_repeat_share_percent": 59.375
+    },
+    {
+      "recovery": 1,
+      "delivered_utility": 0.0008672015010645379,
+      "raw_utility": 0.040373582227781785,
+      "alerts": 35,
+      "alerts_per_1000": 0.2944863736947943,
+      "unique_records": 16,
+      "repeats": 19,
+      "repeat_percentage": 54.285714285714285,
+      "rearmed_episodes": 22,
+      "retained_percent": 12.197597699205984,
+      "top5_repeats": 12,
+      "top5_repeat_share_percent": 63.1578947368421
+    },
+    {
+      "recovery": 2,
+      "delivered_utility": 0.000726476708242587,
+      "raw_utility": 0.040373582227781785,
+      "alerts": 27,
+      "alerts_per_1000": 0.22717520256455562,
+      "unique_records": 16,
+      "repeats": 11,
+      "repeat_percentage": 40.74074074074074,
+      "rearmed_episodes": 13,
+      "retained_percent": 10.218237184908947,
+      "top5_repeats": 8,
+      "top5_repeat_share_percent": 72.72727272727273
+    },
+    {
+      "recovery": 4,
+      "delivered_utility": 0.00036083280210723085,
+      "raw_utility": 0.040373582227781785,
+      "alerts": 22,
+      "alerts_per_1000": 0.18510572060815644,
+      "unique_records": 16,
+      "repeats": 6,
+      "repeat_percentage": 27.272727272727273,
+      "rearmed_episodes": 7,
+      "retained_percent": 5.075283369987686,
+      "top5_repeats": 6,
+      "top5_repeat_share_percent": 100.0
+    }
+  ]
+}
