@@ -134,3 +134,12 @@ logistic baseline, reserved-split calibration, and one held-out external evaluat
 It refuses missing sites and non-empty output directories. Alert thresholds remain a
 separate clinical-policy input and are intentionally not invented by the runner.
 Execution is pending the public dataset.
+
+## Module 10 implementation status
+
+The [official utility evaluator](../validation/utility.py) reproduces the
+PhysioNet/CinC 2019 normalized utility from a frozen evaluation report. It uses the
+challenge's hourly binary predictions, early/optimal/late windows, false-positive
+penalty, inaction baseline and best-window normalization. It is reported separately
+from AUROC, calibration and Jeevan alert workload; utility is a challenge metric, not
+clinical validation. Threshold selection remains restricted to development data.
