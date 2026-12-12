@@ -10,9 +10,9 @@ import scipy
 from scipy.optimize import minimize
 from scipy.special import expit
 
-from evaluate import predict_split, summarize
-from physionet2019 import write_manifest
-from replay import _manifest_entries
+from validation.evaluate import predict_split, summarize
+from validation.physionet2019 import write_manifest
+from validation.replay import _manifest_entries
 
 VERSION = "0.1.0"
 EPSILON = 1e-12

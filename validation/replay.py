@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Iterator
 
-from physionet2019 import (
+from validation.physionet2019 import (
     FEATURES, VERSION as ADAPTER_VERSION, ObservationRow, cohort_exclusion,
     read_record, split_for,
 )

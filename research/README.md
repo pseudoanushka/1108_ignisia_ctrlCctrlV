@@ -9,7 +9,7 @@ The intended first study uses public adult ICU data only.
 | 1. Introduction and research questions | Intended use, contribution, falsifiable hypotheses | Outline below |
 | 2. Background and related work | MATERIAL, sepsis prediction, external validation, QNX | Pending synthesis |
 | 3. Mathematical formulation | Information, outcomes, predictions, alerts, evaluation, execution contracts | [Draft v0.1](03_mathematical_model.md) |
-| 4. Data and cohort construction | Dataset audit, label adapter, split manifest | [Specification and native-benchmark adapter implemented](04_data_and_cohort.md); actual-data audit pending |
+| 4. Data and cohort construction | Dataset audit, label adapter, split manifest | [Specification and native-benchmark adapter implemented](04_data_and_cohort.md); [audit module](06_public_data_audit.md) ready; actual-data audit pending |
 | 5. Methods | Replay, baselines, calibration, alert policy | [Offline pipeline and benchmark alert workload implemented](05_methods.md); real-data experiments and clinical event evaluation pending |
 | 6. Experimental design | Locked evaluation, uncertainty, ablations | Protocol exists; experiments not run |
 | 7. Results | Clinical prediction and runtime measurements, reported separately | No results |
@@ -117,3 +117,11 @@ cover the mathematical examples, boundaries, prefix/label invariance, isolation,
 artifact checks and CLI. Next: actual public-data audit and a reproducible benchmark
 run before more model complexity. Clinical event metrics require better outcome
 and exposure information than the current shifted-label adapter establishes.
+
+## Module 8 implementation status
+
+The [public-data audit](06_public_data_audit.md) is implemented as an aggregate
+quality gate. It reports valid and malformed records, missingness, cohort exclusions,
+label counts and record-length summaries per site without exporting patient-level
+values. No local public dataset is present in this repository, so no real-data audit
+or benchmark result is claimed yet.

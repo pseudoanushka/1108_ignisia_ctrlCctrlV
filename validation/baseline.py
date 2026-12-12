@@ -13,8 +13,8 @@ import sklearn
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.linear_model import LogisticRegression
 
-from physionet2019 import cohort_exclusion, read_record, write_manifest
-from replay import FeatureConfig, _manifest_entries, feature_names, replay
+from validation.physionet2019 import cohort_exclusion, read_record, write_manifest
+from validation.replay import FeatureConfig, _manifest_entries, feature_names, replay
 
 VERSION = "0.1.0"
 
