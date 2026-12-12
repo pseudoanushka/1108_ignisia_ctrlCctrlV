@@ -25,6 +25,14 @@ def fixture(path, rows):
 
 
 class AdapterTests(unittest.TestCase):
+    def test_manifest_serialization_uses_platform_independent_newlines(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "manifest.json"
+            payload = {"records": [{"site": "A", "record_id": "example"}]}
+            write_manifest(payload, path)
+            self.assertEqual(path.read_bytes(),
+                             (json.dumps(payload, indent=2, allow_nan=False) + "\n").encode("utf-8"))
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

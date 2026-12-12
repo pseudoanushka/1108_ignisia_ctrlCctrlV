@@ -165,7 +165,7 @@ def write_manifest(manifest: dict, output: Path) -> None:
     payload = json.dumps(manifest, indent=2, allow_nan=False) + "\n"
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    with output.open("x", encoding="utf-8") as stream:
+    with output.open("x", encoding="utf-8", newline="\n") as stream:
         stream.write(payload)
 
 
