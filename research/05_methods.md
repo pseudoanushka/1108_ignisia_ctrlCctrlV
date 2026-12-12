@@ -274,3 +274,60 @@ module is an explicit alert policy and workload evaluator with careful benchmark
 versus incident-event boundaries.
 
 Reference: [Probability calibration](https://scikit-learn.org/stable/modules/calibration.html).
+
+## 5.5 Alert policy and benchmark workload (module 7)
+
+This offline state machine implements the persistence/cooldown policy from Section
+3.6. It consumes only hour and probability, never labels. Each record has independent
+state. Threshold, required consecutive samples, and cooldown hours are explicit
+research inputs; no clinical defaults or optimized threshold are supplied.
+
+At each increasing integer benchmark hour, a finite score at or above the threshold
+increments the consecutive-positive streak. A gap resets the streak before the new
+sample; a missing score (null) resets it and records technical unavailability.
+Below-threshold scores also reset it. Deliver when persistence is satisfied and the
+time since the last delivery is at least the cooldown. Preserve the last-delivery
+time across gaps, unavailable scores and below-threshold periods. Persistently high
+scores can therefore re-alert after cooldown. This is not an acknowledgement,
+latching, escalation or bedside annunciation implementation.
+
+Count actual below-to-above crossings only when adjacent scores are available.
+An initially elevated score, or elevation following a gap/unavailable score, is
+instead an elevated-run start. Report both, plus above-threshold samples, waiting-
+for-persistence samples, cooldown-suppressed opportunities, deliveries, repeat
+deliveries, unavailable scores, missing grid hours and records alerted. A suppressed
+opportunity requires persistence already satisfied; it is not every high score.
+
+Workload rates use **1000 supplied prediction opportunities**, including unavailable
+ones in the denominator. No row-count-to-patient-day conversion is made. Missing
+grid hours are reported separately and are not fabricated prediction opportunities.
+Benchmark records may contain post-onset observations: this is full-record workload,
+not the pre-onset exposure or clinical false-alert rate defined in Section 3.7.
+Labels at delivery are not used to call an alert true or false.
+
+Freeze a policy from a tuning evaluation artifact with explicit parameters. The
+policy contains baseline, calibrator, manifest and feature-configuration hashes,
+and the tuning artifact's hash. Workload evaluation rejects mismatched score
+provenance, preventing reuse of a raw-score threshold on calibrated probabilities.
+The freeze command accepts only tune artifacts, not external-test or calibration
+fit results. This enforces a workflow boundary, not proof against manual tampering
+or repeated tuning after inspecting external results. No automatic threshold search.
+
+```powershell
+# Illustrative research parameters only; not validated clinical thresholds.
+python -m validation.alerts freeze --evaluation .local_data/physionet2019/tune.evaluation.json --threshold 0.5 --persistence 2 --cooldown-hours 4 --output .local_data/physionet2019/policy.json
+python -m validation.alerts evaluate --evaluation .local_data/physionet2019/external.evaluation.json --policy .local_data/physionet2019/policy.json --output .local_data/physionet2019/external.workload.json
+```
+
+Input artifacts and row chronology are validated; no sorting repairs out-of-order
+observations. Interleaved records are supported with separate state. Invalid or
+duplicate hours abort the run, and existing outputs are never overwritten. Reports
+include a per-opportunity trace, record-level counts, aggregate counts/rates and
+input/policy hashes. Keep these patient-level artifacts in ignored local storage.
+
+Tests cover exact threshold and cooldown boundaries, the mathematical examples,
+unavailability, gaps, prefixes, label invariance, record isolation, provenance and
+command-line behavior. No real patient data has been evaluated. Clinical sensitivity,
+lead time, false-alert rate and utility remain uncomputed. The next work should be
+an actual public-data audit and reproducible benchmark run before adding predictive
+complexity; incident-event evaluation still requires identifiable outcomes/exposure.
