@@ -225,3 +225,52 @@ require separate evaluators and, for incident outcomes, adequate source data.
 Reference: [average_precision_score](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.average_precision_score.html).
 The next module is fitting a calibration map on the designated calibration split
 while keeping its fit diagnostics separate from independent evaluation.
+
+## 5.4 Reserved-split probability calibration (module 6)
+
+Fit a separate monotone sigmoid map to frozen baseline probabilities generated
+directly from verified calibration-partition records. Training, tuning and external
+source files are not opened. Neither the classifier nor preprocessing is refitted.
+For baseline probability p, define z=logit(clip(p,1e-12,1-1e-12)) and
+
+$$q=\operatorname{sigmoid}(a z+b),\qquad a\ge0.$$
+
+Fit a,b by minimizing weighted mean binary log loss plus
+1e-6*(a-1)^2/2, using bounded L-BFGS-B from initial (1,0). The small slope penalty
+is an explicit research regularizer, not standard unpenalized Platt scaling.
+Nonnegative slope prevents reversed rankings; zero slope yields a constant map.
+Clipping can introduce ties at saturation. No improvement in calibration or
+discrimination is guaranteed by fitting this map.
+
+Default weights give equal total weight to each record, normalized to sum one;
+row-weighted fitting is an explicit alternative. Record the choice rather than
+assuming the resulting probabilities match a hospital's sampling distribution.
+Require both label classes and at least two records as minimal computational checks;
+these are not adequate clinical sample-size criteria. Constant predictor scores
+and failed/nonfinite optimization are rejected. Small cohorts can still overfit.
+
+The separate JSON calibrator records map parameters, clipping epsilon, solver
+settings, weighting, baseline/manifest hashes, calibration-inventory digest and
+package versions. Fit diagnostics show before/after scores on calibration data with
+bootstrap disabled; these are resubstitution diagnostics, not evidence of improved
+generalization. It contains no fitted classifier and does not replace the baseline.
+
+```powershell
+python -m validation.calibration --model .local_data/physionet2019/baseline.json --manifest .local_data/physionet2019/manifest.json --site-a .local_data/physionet2019/A --output .local_data/physionet2019/calibrator.json
+python -m validation.evaluate --model .local_data/physionet2019/baseline.json --calibrator .local_data/physionet2019/calibrator.json --manifest .local_data/physionet2019/manifest.json --site-a .local_data/physionet2019/A --site-b .local_data/physionet2019/B --split external_test --output .local_data/physionet2019/external.calibrated.json
+```
+
+External evaluation is appropriate only after model, calibration and policy choices
+are frozen. The evaluator checks the map's exact model, manifest and reserved-split
+inventory binding. It preserves raw probabilities and reports raw and transformed
+metrics on the same records. Separate bootstrap intervals are not a paired test of
+improvement. A calibration-split report with the map applied is explicitly marked
+calibration-fit resubstitution. `calibrated: true` means a fitted map was applied,
+not that calibration quality or clinical suitability has been established.
+
+Calibration does not repair wrong labels, workflow leakage or site shift. This
+module does not select alarm thresholds or calculate event/alert metrics. The next
+module is an explicit alert policy and workload evaluator with careful benchmark
+versus incident-event boundaries.
+
+Reference: [Probability calibration](https://scikit-learn.org/stable/modules/calibration.html).
