@@ -5,13 +5,18 @@ trained predictor, or deployment approval is implied by this document.
 
 Implementation entry point: [data/cohort specification and usage](../research/04_data_and_cohort.md).
 The native-benchmark adapter, manifest builder, replay, feature exporter,
-training-only logistic baseline, frozen evaluator and reserved-split calibrator
+training-only logistic baseline, frozen evaluator, reserved-split calibrator and
+offline alert policy/workload evaluator
 are implemented with synthetic tests. Real-data audit, real-data fitting,
 calibration-quality assessment and clinical evaluation remain pending.
 Incident-event outcome reconstruction is not implemented. See
 [methods and usage](../research/05_methods.md). The offline baseline environment
 requires Python 3.11+ and `pip install -r validation/requirements.txt`; application
 runtime dependencies are unchanged.
+
+Alert-policy usage is documented in [Methods Section 5.5](../research/05_methods.md).
+Workload rates count supplied prediction opportunities, not patient-days. No
+clinical true/false alert classification is inferred from benchmark labels.
 
 ## Decision to support
 

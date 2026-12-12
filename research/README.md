@@ -10,7 +10,7 @@ The intended first study uses public adult ICU data only.
 | 2. Background and related work | MATERIAL, sepsis prediction, external validation, QNX | Pending synthesis |
 | 3. Mathematical formulation | Information, outcomes, predictions, alerts, evaluation, execution contracts | [Draft v0.1](03_mathematical_model.md) |
 | 4. Data and cohort construction | Dataset audit, label adapter, split manifest | [Specification and native-benchmark adapter implemented](04_data_and_cohort.md); actual-data audit pending |
-| 5. Methods | Replay, baselines, calibration, alert policy | [Replay, baseline, evaluation and calibration implemented](05_methods.md); real-data experiments and alert evaluation pending |
+| 5. Methods | Replay, baselines, calibration, alert policy | [Offline pipeline and benchmark alert workload implemented](05_methods.md); real-data experiments and clinical event evaluation pending |
 | 6. Experimental design | Locked evaluation, uncertainty, ablations | Protocol exists; experiments not run |
 | 7. Results | Clinical prediction and runtime measurements, reported separately | No results |
 | 8. Discussion and limitations | Generalization, missing timestamps, clinical applicability | To expand from model limitations |
@@ -100,5 +100,20 @@ All 68 validation tests pass: 14 adapter, 16 replay/export, 13 baseline,
 inputs, not evidence of predictive or clinical performance.
 
 Only synthetic data has been used. Real-data auditing, fitting and prospective
-evidence remain pending. Next: alert policy and workload evaluation; do not infer
-incident-event sensitivity or patient-day exposure from shifted benchmark labels.
+evidence remain pending. Do not infer incident-event sensitivity or patient-day
+exposure from shifted benchmark labels.
+
+## Module 7 implementation status
+
+The [alert module](../validation/alerts.py) adds explicit threshold persistence,
+cooldown, unavailable-score handling and record-isolated state. A policy can be
+frozen from a tuning evaluation and is bound to the model/calibrator/manifest/feature
+hashes. Workload reports count deliveries, repeats, suppressed opportunities,
+missing scores and gaps, with rates per supplied prediction opportunity.
+
+These are offline full-record workload measures, not clinical false-alert rates,
+timely sensitivity, lead time or bedside alarm delivery. Fifteen synthetic tests
+cover the mathematical examples, boundaries, prefix/label invariance, isolation,
+artifact checks and CLI. Next: actual public-data audit and a reproducible benchmark
+run before more model complexity. Clinical event metrics require better outcome
+and exposure information than the current shifted-label adapter establishes.
