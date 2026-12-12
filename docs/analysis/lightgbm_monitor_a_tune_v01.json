@@ -1,0 +1,33 @@
+{
+  "model_sha256": "e23dcf284db2738b341d359d4e8f2478b6bf1c5f414d1f6b941f7b89fac29290",
+  "split": "A tune",
+  "records": 3100,
+  "hours": 118851,
+  "positive_records": 282,
+  "alerted_positive_records": 244,
+  "threshold_utility": 0.43591008046571494,
+  "baseline_alerts": 4672,
+  "baseline_unique": 1487,
+  "baseline_delivered_utility": 0.07633778761381563,
+  "v02": {
+    "alpha": 0.6,
+    "cooldown_mode": "episode_only",
+    "escalation_mode": "peak_exceedance",
+    "delivered_utility": 0.028506994142481,
+    "active_state_utility": 0.4220528980887891,
+    "alerts": 2408,
+    "unique_records_alerted": 1487,
+    "post_recovery_onset_alerts": 260,
+    "in_episode_escalation_alerts": 661,
+    "repeat_alerts": 921,
+    "repeat_rate_percent": 38.24750830564784,
+    "score_recoveries": 1210,
+    "timeout_resets": 0,
+    "eta": 0.0001752711370800619
+  },
+  "host_parity": {
+    "max_raw_error": 1.1102230246251565e-16,
+    "max_calibrated_error": 2.220446049250313e-16,
+    "event_mismatches": 0
+  }
+}
