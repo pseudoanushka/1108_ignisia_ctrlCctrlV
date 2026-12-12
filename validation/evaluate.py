@@ -132,24 +132,24 @@ def _validate_model(artifact: dict, raw_manifest: bytes, manifest: dict) -> Feat
     return config
 
 
-def evaluate(model_path: Path, manifest_path: Path, site_a: Path, site_b: Path,
-             split: str, output: Path, bootstrap: int = 200, seed: int = 0,
-             max_rows: int = 100_000) -> dict:
-    if Path(output).exists():
-        raise ValueError("output exists; evaluation artifacts are never overwritten")
+def predict_split(model_path: Path, manifest_path: Path, site_a: Path, site_b: Path | None,
+                  split: str, max_rows: int = 100_000) -> tuple[list[dict], dict]:
+    """Generate frozen predictions from one verified split without fitting or writing."""
     if type(max_rows) is not int or max_rows < 1:
         raise ValueError("max_rows must be positive")
-    if type(bootstrap) is not int or not 0 <= bootstrap <= 10_000 or type(seed) is not int or seed < 0:
-        raise ValueError("invalid bootstrap count or seed")
     raw_model, raw_manifest = Path(model_path).read_bytes(), Path(manifest_path).read_bytes()
     artifact, manifest = json.loads(raw_model), json.loads(raw_manifest)
     config = _validate_model(artifact, raw_manifest, manifest)
     entries = _manifest_entries(manifest, split)
     if sum(entry["rows"] for entry in entries) > max_rows:
         raise ValueError("evaluation exceeds max_rows; no automatic subsampling")
-    roots = {"A": Path(site_a).resolve(), "B": Path(site_b).resolve()}
-    if (roots["A"] == roots["B"] or roots["A"] in roots["B"].parents
-            or roots["B"] in roots["A"].parents):
+    roots = {"A": Path(site_a).resolve()}
+    if site_b is not None:
+        roots["B"] = Path(site_b).resolve()
+    if any(entry["site"] not in roots for entry in entries):
+        raise ValueError("a source root is required for each selected site")
+    if "B" in roots and (roots["A"] == roots["B"] or roots["A"] in roots["B"].parents
+                        or roots["B"] in roots["A"].parents):
         raise ValueError("site roots must be distinct and non-overlapping")
     predictions = []
     for entry in entries:
@@ -163,15 +163,43 @@ def evaluate(model_path: Path, manifest_path: Path, site_a: Path, site_b: Path,
         for snapshot, label, probability in zip(snapshots, record.labels, p):
             predictions.append({"site": record.site, "record_id": record.record_id,
                                 "hour": snapshot.hour, "label": label, "probability": float(probability)})
-    aggregate = summarize(predictions, bootstrap, seed)
+    return predictions, {"model_sha256": hashlib.sha256(raw_model).hexdigest(),
+                         "manifest_sha256": hashlib.sha256(raw_manifest).hexdigest(),
+                         "feature_config_sha256": config.sha256,
+                         "selected_inventory_sha256": hashlib.sha256(json.dumps(entries, sort_keys=True).encode()).hexdigest()}
+
+
+def evaluate(model_path: Path, manifest_path: Path, site_a: Path, site_b: Path,
+             split: str, output: Path, bootstrap: int = 200, seed: int = 0,
+             max_rows: int = 100_000, calibrator_path: Path | None = None) -> dict:
+    if Path(output).exists():
+        raise ValueError("output exists; evaluation artifacts are never overwritten")
+    if type(bootstrap) is not int or not 0 <= bootstrap <= 10_000 or type(seed) is not int or seed < 0:
+        raise ValueError("invalid bootstrap count or seed")
+    predictions, provenance = predict_split(model_path, manifest_path, site_a, site_b, split, max_rows)
+    raw_aggregate = summarize(predictions, bootstrap, seed)
+    calibrator_digest = None
+    if calibrator_path is not None:
+        from validation.calibration import apply_calibrator, validate_binding
+        raw_calibrator = Path(calibrator_path).read_bytes()
+        calibrator = json.loads(raw_calibrator)
+        manifest = json.loads(Path(manifest_path).read_bytes())
+        validate_binding(calibrator, provenance, manifest)
+        calibrated = apply_calibrator(calibrator, [p["probability"] for p in predictions])
+        predictions = [{**p, "uncalibrated_probability": p["probability"], "probability": float(q)}
+                       for p, q in zip(predictions, calibrated)]
+        calibrator_digest = hashlib.sha256(raw_calibrator).hexdigest()
+    aggregate = summarize(predictions, bootstrap, seed) if calibrator_path is not None else raw_aggregate
     interpretation = {"train": "resubstitution_not_generalization",
                       "tune": "development_diagnostics",
                       "calibration": "development_diagnostics_not_independent_calibration_validation",
                       "external_test": "held_out_benchmark_not_clinical_validation"}[split]
+    if split == "calibration" and calibrator_path is not None:
+        interpretation = "calibration_fit_resubstitution_not_generalization"
     report = {"evaluator_version": VERSION, "mode": "native_benchmark", "split": split,
-              "interpretation": interpretation, "model_sha256": hashlib.sha256(raw_model).hexdigest(),
-              "manifest_sha256": hashlib.sha256(raw_manifest).hexdigest(),
-              "feature_config_sha256": config.sha256, "calibrated": False,
+              "interpretation": interpretation, **provenance,
+              "calibrated": calibrator_path is not None, "calibrator_sha256": calibrator_digest,
+              "uncalibrated_aggregate": raw_aggregate if calibrator_path is not None else None,
               "clinical_alert_metrics_computed": False, "official_challenge_utility_computed": False,
               "all_selected_rows_scored": True, "aggregate": aggregate,
               "versions": {"python": platform.python_version(), "numpy": np.__version__,
@@ -185,13 +213,14 @@ def main() -> None:
     for name in ("model", "manifest", "site-a", "site-b", "output"):
         parser.add_argument("--" + name, required=True, type=Path)
     parser.add_argument("--split", required=True, choices=SPLITS)
+    parser.add_argument("--calibrator", type=Path)
     parser.add_argument("--bootstrap", type=int, default=200)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--max-rows", type=int, default=100_000)
     args = parser.parse_args()
     try:
         result = evaluate(args.model, args.manifest, args.site_a, args.site_b, args.split,
-                          args.output, args.bootstrap, args.seed, args.max_rows)
+                          args.output, args.bootstrap, args.seed, args.max_rows, args.calibrator)
     except (ValueError, OSError) as error:
         parser.exit(2, f"Evaluation failed: {error}\n")
     print(json.dumps(result))
