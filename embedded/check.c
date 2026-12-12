@@ -4,6 +4,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef EXPECT_ROWS
+#define EXPECT_ROWS 216
+#endif
 
 int main(void) {
     risk_state s = {0};
@@ -29,5 +32,5 @@ int main(void) {
     }
     printf("rows %d, state bytes %lu, max errors raw %.12g calibrated %.12g\n",
            n, (unsigned long)sizeof s, max_raw, max_cal);
-    return n == 216 && max_raw < 1e-9 && max_cal < 1e-9 ? 0 : 6;
+    return n == EXPECT_ROWS && max_raw < 1e-9 && max_cal < 1e-9 ? 0 : 6;
 }

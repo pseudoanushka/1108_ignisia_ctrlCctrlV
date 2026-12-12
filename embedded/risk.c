@@ -1,6 +1,10 @@
 #include "risk.h"
 #include <math.h>
+#ifdef RISK_LIGHTGBM
+#include "trees.inc"
+#else
 #include "weights.inc"
+#endif
 
 static double sigmoid(double x) {
     double z = exp(-fabs(x));
@@ -74,6 +78,9 @@ int risk_step(risk_state *state, const double fields[40], risk_result *out) {
         features[k++] = fields[i];
         features[k++] = !!isnan(fields[i]);
     }
+#ifdef RISK_LIGHTGBM
+    double logit = tree_margin(features);
+#else
     long double dot = 0;
     for (unsigned i = 0; i < 522; ++i) {
         int missing = !!isnan(features[i]);
@@ -84,6 +91,7 @@ int risk_step(risk_state *state, const double fields[40], risk_result *out) {
         if (missing) dot += weights[522+i];
     }
     double logit = (double)dot + bias;
+#endif
     if (!isfinite(logit)) return -2;
     double raw = sigmoid(logit);
     double p = fmin(1-cal_epsilon, fmax(cal_epsilon, raw));
