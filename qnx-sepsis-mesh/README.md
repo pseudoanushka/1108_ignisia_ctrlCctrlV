@@ -1,4 +1,10 @@
-# QNX sepsis mesh · Milestone 1
+# QNX 8 sepsis mesh
+
+Offline replay prototype for two isolated x86-64 guests. See the
+[deployment guide](DEPLOY.md) for building, staging and testing.
+Do not use this prototype for patient care.
+
+## Model export
 
 The C11 function in qnx_src/lgbm_model.c takes 522 ordered double features
 and returns the raw positive-class probability and its calibrated score.
@@ -28,16 +34,16 @@ around split thresholds, randomized missingness, all zeros and all NaNs.
 These tests cover inference equivalence only. They do not establish
 clinical accuracy or restart behavior.
 
-## Constraints for the next milestone
+## Runtime
 
-Keep the 12-hour display ring separate from the complete 24-hour model
-window. Preserve the last value and timestamp per field even when older,
-and preserve episode state and the last processed sequence across restarts.
-Use a generation identifier per encounter to reject stale worker responses.
-Keep worker liveness separate from the age of the hourly observation.
-An unavailable GCS leaves the mental-status criterion unknown.
+The resource manager owns a 12-hour display ring, the preceding 24-hour
+feature window, last observations and the v02 episode state. The worker
+maps the ring read-only and recomputes the newest hour on restart.
+The manager accepts only current-generation, current-hour answers and
+treats identical replies as heartbeats. Hours skipped during downtime
+remain unscored. A manager crash or reboot ends the encounter.
 
 QNX 8 [discontinued Qnet](https://www.qnx.com/developers/docs/relnotes8.0/com.qnx.doc.discontinuation_notice/topic/networking.html).
-Keep local device paths and plan an authenticated io-sock connection to
-a nurse-station proxy. QNX [deprecates HAM and recommends QPLMS](https://qnx.com/developers/docs/relnotes8.0/com.qnx.doc.discontinuation_notice/topic/general.html).
-Neither the network nor the supervisor is part of this milestone.
+A local nurse proxy exposes the requested risk path over mutually
+authenticated TLS on io-sock. The installed SDK provides QPLMS for
+[launch and recovery](https://qnx.com/developers/docs/8.0/com.qnx.doc.plms/topic/plms_migration_guide.html).
