@@ -1,0 +1,210 @@
+"""Nurse-station research gateway: paper retrieval and local OCR only.
+
+A standalone HTTP service for the nurse workstation's reference screen. It never
+touches the sepsis telemetry, the QNX bridge or the patient ring. Retrieval and
+OCR run locally; only the question plus already-retrieved paper excerpts leave
+for Groq, exactly as the sepsis display path does not. Loopback HTTP by default;
+a private LAN interface requires mutual TLS, like the monitoring displays.
+"""
+import argparse
+import json
+import secrets
+import ssl
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from nurse_assistant import NurseAssistant
+from nurse_index import project_root
+
+ASSETS = {"/": ("nurse_assistant.html", "text/html"),
+          "/nurse_assistant.css": ("nurse_assistant.css", "text/css"),
+          "/nurse_assistant.js": ("nurse_assistant.js", "text/javascript")}
+UPLOAD_TYPES = ("application/pdf", "image/png", "image/jpeg", "image/webp")
+MAX_UPLOAD = 8 * 1024 * 1024
+MAX_QUESTION = 2000
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "NurseGateway"
+    sys_version = ""
+
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(90)
+
+    def log_message(self, *args):
+        pass
+
+    def reply(self, status, body=b"", mime="text/plain"):
+        if isinstance(body, str):
+            body = body.encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; "
+                         "style-src 'self'; connect-src 'self'; img-src 'self' data:; "
+                         "base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def json(self, status, payload):
+        self.reply(status, json.dumps(payload, allow_nan=False), "application/json")
+
+    def same_origin(self):
+        host = f"{self.server.public_host}:{self.server.server_port}"
+        scheme = "https://" if self.server.tls else "http://"
+        return (self.headers.get_all("Host") == [host] and
+                self.headers.get("Origin") in (None, scheme + host) and
+                self.headers.get("Sec-Fetch-Site") in (None, "none", "same-origin"))
+
+    def read_body(self, limit):
+        try:
+            length = int(self.headers.get("Content-Length", ""))
+        except ValueError:
+            return None
+        if not 0 < length <= limit or self.headers.get("Transfer-Encoding"):
+            return None
+        data = self.rfile.read(length)
+        return data if len(data) == length else None
+
+    def do_GET(self):
+        if not self.same_origin():
+            return self.reply(403)
+        if self.path in self.server.assets:
+            return self.reply(200, *self.server.assets[self.path])
+        if self.path == "/api/status":
+            return self.json(200, self.server.assistant.status())
+        return self.reply(404)
+
+    do_HEAD = do_GET
+
+    def do_POST(self):
+        if not self.same_origin():
+            return self.reply(403)
+        if self.path == "/api/ask":
+            return self.handle_ask()
+        if self.path == "/api/extract":
+            return self.handle_extract()
+        return self.reply(404)
+
+    def handle_ask(self):
+        assistant = self.server.assistant
+        if not assistant.reserve():
+            return self.json(429, {"error": "Too many requests. Wait a moment and try again."})
+        if (self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json"):
+            return self.json(415, {"error": "Send application/json."})
+        raw = self.read_body(64 * 1024)
+        if raw is None:
+            return self.json(413, {"error": "Request too large."})
+        try:
+            payload = json.loads(raw)
+            question = payload["question"] if isinstance(payload, dict) else None
+            result = assistant.answer(question)
+        except ValueError as error:
+            return self.json(400, {"error": str(error)})
+        except (KeyError, TypeError, json.JSONDecodeError):
+            return self.json(400, {"error": "Send a JSON body with a 'question' field."})
+        self.json(200, result)
+
+    def handle_extract(self):
+        assistant = self.server.assistant
+        if not assistant.reserve():
+            return self.json(429, {"error": "Too many requests. Wait a moment and try again."})
+        content_type = self.headers.get("Content-Type", "").split(";")[0].strip()
+        if content_type not in UPLOAD_TYPES:
+            return self.json(415, {"error": "Upload a PDF, PNG, JPEG or WebP document."})
+        raw = self.read_body(MAX_UPLOAD)
+        if raw is None:
+            return self.json(413, {"error": "Upload must be between 1 byte and 8 MB."})
+        try:
+            result = assistant.extract(raw, content_type)
+        except ValueError as error:
+            return self.json(400, {"error": str(error)})
+        self.json(200, result)
+
+    def do_PUT(self):
+        self.reply(405)
+
+    do_DELETE = do_PATCH = do_OPTIONS = do_PUT
+
+
+class GatewayServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def process_request_thread(self, request, client_address):
+        if not self.tls:
+            return super().process_request_thread(request, client_address)
+        request.settimeout(10)
+        try:
+            with self.tls.wrap_socket(request, server_side=True) as stream:
+                self.finish_request(stream, client_address)
+        except OSError:
+            request.close()
+
+
+def mutual_tls(folder):
+    """Reuse a screens.py enrollment folder's nurse identity for LAN binding."""
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+    ctx.verify_mode = ssl.CERT_REQUIRED
+    ctx.verify_flags |= ssl.VERIFY_X509_STRICT
+    ctx.load_cert_chain(folder / "nurse.crt", folder / "nurse.key")
+    ctx.load_verify_locations(folder / "nurse-trust.pem")
+    return ctx
+
+
+def make_server(assistant, assets_dir, address="127.0.0.1", port=8769, tls_folder=None):
+    if address != "127.0.0.1" and tls_folder is None:
+        raise ValueError("A LAN gateway requires mutual TLS enrollment (--tls-folder)")
+    assets = {}
+    for path, (filename, mime) in ASSETS.items():
+        assets[path] = ((assets_dir / filename).read_bytes(), mime)
+    tls = mutual_tls(tls_folder) if tls_folder else None
+    server = GatewayServer((address, port), Handler)
+    server.tls = tls
+    server.public_host = address
+    server.assets = assets
+    server.assistant = assistant
+    return server
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--lan", help="Private nurse-gateway IPv4 address (requires --tls-folder)")
+    parser.add_argument("--port", type=int, default=8769)
+    parser.add_argument("--tls-folder", type=Path,
+                        help="screens.py enrollment folder holding nurse.crt / nurse.key / nurse-trust.pem")
+    parser.add_argument("--assets", type=Path, help="Directory holding the gateway HTML/CSS/JS")
+    args = parser.parse_args()
+    if args.lan and not args.tls_folder:
+        parser.error("--lan requires --tls-folder with the nurse identity")
+
+    root = project_root()
+    assets_dir = args.assets or (root / "frontend_stiched")
+    assistant = NurseAssistant(root=root)
+    status = assistant.status()
+    if not status["papers"]:
+        print("Warning: no paper index found. Run nurse_index.py first.", flush=True)
+    server = make_server(assistant, assets_dir, address=args.lan or "127.0.0.1",
+                         port=args.port, tls_folder=args.tls_folder)
+    scheme = "https" if server.tls else "http"
+    with server:
+        print(f"Nurse research gateway on {scheme}://{server.public_host}:{server.server_port}/", flush=True)
+        print(f"Papers: {status['papers']}  Chunks: {status['chunks']}  "
+              f"Answers: {'Groq' if status['generation_ready'] else 'sources only'}  "
+              f"OCR: local", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
+if __name__ == "__main__":
+    main()

@@ -164,6 +164,35 @@ The host must still reach the QNX guest interfaces listed above.
 Run `python -B qnx-sepsis-mesh/tests/screens_check.py` for simultaneous
 browser and cross-role rejection checks with disposable certificates.
 
+### Nurse research gateway
+
+A separate reference service for the nurse workstation: paper retrieval and
+local document OCR only. It is a research novelty, deliberately isolated from
+the sepsis path. It never reads the telemetry, the QNX bridge or the patient
+ring, runs as its own process on its own port, and shares no server with the
+monitoring displays. Retrieval and OCR are local; only the question and the
+already-retrieved paper excerpts leave for Groq. Build the page-bound index
+once with `python -B qnx-sepsis-mesh/demo_scripts/nurse_index.py`. With the
+repository Python dependencies, the local OCR deps and a GROQ_API_KEY in .env,
+from the repository root run
+
+```powershell
+$env:NURSE_PROJECT_ROOT = (Get-Location).Path
+$env:PYTHONPATH = ".local_data/nurse_deps"
+python -B qnx-sepsis-mesh/demo_scripts/nurse_gateway.py
+```
+
+Open the printed loopback URL on port 8769. The page serves
+frontend_stiched/nurse_assistant.html with its own CSS and JavaScript. The
+server enforces same-origin requests, a strict content security policy,
+no-store responses, an 8-request-per-minute limit and the upload size and
+page caps. Answers are grounded citations with the exact evidence sentence;
+OCR returns lines, confidences and conservative candidate values, stores
+nothing and adds nothing to monitoring. For a private nurse interface append
+`--lan <private IPv4> --tls-folder <screens.py enrollment folder>` to bind
+with the enrolled nurse identity over mutual TLS. Without generation the
+gateway still returns retrieved source excerpts.
+
 ### Single local workstation per role
 
 Use Python 3.11+ on the display computers. Run one role per workstation.

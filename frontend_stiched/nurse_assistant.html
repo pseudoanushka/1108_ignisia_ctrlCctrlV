@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en" data-phase="day">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nurse station · Research reference</title>
+<link rel="stylesheet" href="/nurse_assistant.css">
+<script defer src="/nurse_assistant.js"></script>
+</head>
+<body>
+<header>
+  <svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+    <rect x="1.5" y="1.5" width="37" height="37" rx="11" opacity=".5"/>
+    <path d="M12 8h12a3 3 0 0 1 3 3v21l-9-5-9 5V11a3 3 0 0 1 3-3z" stroke-linejoin="round"/>
+  </svg>
+  <div class="brand"><h1>Research reference</h1><span>Nurse station · Reference library &amp; document reader</span></div>
+  <div class="source" id="status">Checking library…</div>
+  <time id="clock"></time>
+</header>
+
+<main>
+  <section class="note" role="note">
+    Reference tool only. Not connected to sepsis monitoring, alarms or any patient
+    record. Answers are drawn from 2019 challenge research and local reference PDFs —
+    verify everything against current local clinical guidance.
+  </section>
+
+  <div class="layout">
+    <!-- Reference library Q&A -->
+    <section class="card" aria-label="Reference library">
+      <div class="heading"><h2>Ask the reference library</h2><span id="libmeta">—</span></div>
+      <form id="askForm" autocomplete="off">
+        <label class="sr" for="question">Research question</label>
+        <textarea id="question" name="question" rows="3" maxlength="2000"
+          placeholder="e.g. Which vital signs give the earliest warning of sepsis onset?"></textarea>
+        <div class="row">
+          <button type="submit" id="askBtn">Search references</button>
+          <span id="askState" class="muted" aria-live="polite"></span>
+        </div>
+      </form>
+      <div id="answer" class="answer" aria-live="polite"></div>
+      <details id="sourcesBox" hidden>
+        <summary>Retrieved source excerpts (<span id="srcCount">0</span>)</summary>
+        <div id="sources"></div>
+      </details>
+    </section>
+
+    <!-- Local document OCR -->
+    <section class="card" aria-label="Document reader">
+      <div class="heading"><h2>Read a document locally</h2><span class="muted">On-device OCR</span></div>
+      <p class="muted small">PDF, PNG, JPEG or WebP, up to 8 MB and five pages. Processing
+        stays on this gateway. Nothing is stored, uploaded, or added to monitoring.</p>
+      <form id="ocrForm" autocomplete="off">
+        <input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp">
+        <div class="row">
+          <button type="submit" id="ocrBtn" disabled>Extract text</button>
+          <span id="ocrState" class="muted" aria-live="polite"></span>
+        </div>
+      </form>
+      <div id="ocrResult" class="answer" aria-live="polite"></div>
+    </section>
+  </div>
+
+  <footer>
+    <span>Local retrieval &amp; OCR · question + excerpts only leave for grounded answers</span>
+    <span>Research reference · Not for diagnosis or patient care</span>
+  </footer>
+</main>
+</body>
+</html>
