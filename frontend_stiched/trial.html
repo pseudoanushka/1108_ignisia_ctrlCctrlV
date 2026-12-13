@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>QNX ICU Bedside Monitor — BED_01</title>
+<style>
+  :root {
+    --bg-base: #050708;
+    --bg-panel: #0b0e11;
+    --border: #1e252b;
+    --text-primary: #e6edf3;
+    --text-muted: #768390;
+    --hr-green: #00e676;
+    --spo2-cyan: #00d8ff;
+    --art-red: #ff3b30;
+    --resp-yellow: #ffd600;
+    --amber-warn: #ff9f0a;
+    --crit-red: #d70015;
+    --font-mono: "Consolas", "SFMono-Regular", "Menlo", "Liberation Mono", monospace;
+    --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg-base);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* Top Clinical Header Bar */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 48px;
+    padding: 0 16px;
+    background: #0d1115;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 13px;
+  }
+
+  .topbar-left, .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .bed-id {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #ffffff;
+    padding-right: 14px;
+    border-right: 1px solid var(--border);
+  }
+
+  .meta-item span { color: var(--text-muted); margin-right: 6px; }
+
+  .alarm-banner {
+    padding: 5px 14px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    font-size: 13px;
+    border-radius: 2px;
+    text-transform: uppercase;
+  }
+  .alarm-NORMAL   { background: #0f2419; color: var(--hr-green); border: 1px solid #1b4d32; }
+  .alarm-WARNING  { background: #332200; color: var(--amber-warn); border: 1px solid #664400; }
+  .alarm-CRITICAL { background: var(--crit-red); color: #ffffff; border: 1px solid #ff453a; animation: pulse-crit 1s infinite; }
+
+  @keyframes pulse-crit {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.65; }
+  }
+
+  .mode-badge {
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 2px;
+    letter-spacing: 0.05em;
+  }
+  .mode-AI       { background: #0b2239; color: var(--spo2-cyan); border: 1px solid #164e78; }
+  .mode-FALLBACK { background: #3a1216; color: #ff6961; border: 1px solid #8a1c24; }
+
+  .ctrl-btn {
+    background: #161b22;
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    cursor: pointer;
+    border-radius: 2px;
+  }
+  .ctrl-btn:hover { background: #21262d; }
+  .ctrl-btn.active { border-color: var(--spo2-cyan); color: var(--spo2-cyan); }
+
+  /* Main Monitor Grid */
+  .main-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1.65fr 1fr;
+    gap: 1px;
+    background: var(--border);
+    min-height: 0;
+  }
+
+  /* Left: Trends & Sepsis Risk Canvas */
+  .trends-pane {
+    background: var(--bg-base);
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .chart-block {
+    flex: 1;
+    background: var(--bg-panel);
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    min-height: 0;
+  }
+
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    margin-bottom: 6px;
+  }
+
+  .chart-title { font-weight: 700; letter-spacing: 0.05em; }
+  .chart-sub { color: var(--text-muted); font-size: 11px; }
+
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* Right: Numeric Vital Sign Modules */
+  .vitals-pane {
+    background: var(--border);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: repeat(3, 1fr);
+    gap: 1px;
+  }
+
+  .vital-cell {
+    background: var(--bg-panel);
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .vital-head {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+
+  .vital-limits {
+    color: var(--text-muted);
+    font-weight: 400;
+    font-size: 11px;
+  }
+
+  .vital-value {
+    font-family: var(--font-mono);
+    font-size: 52px;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+
+  .vital-unit {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .c-hr   { color: var(--hr-green); }
+  .c-spo2 { color: var(--spo2-cyan); }
+  .c-art  { color: var(--art-red); }
+  .c-resp { color: var(--resp-yellow); }
+  .c-std  { color: var(--text-primary); }
+
+  /* Bottom QNX System & Safety Strip */
+  .qnx-bar {
+    height: 44px;
+    background: #0d1115;
+    border-top: 1px solid var(--border);
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+
+  .qnx-metrics {
+    display: flex;
+    gap: 24px;
+  }
+
+  .qnx-kv span { color: var(--text-muted); margin-right: 6px; }
+  .qnx-kv strong { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+  .qnx-path { color: var(--text-muted); font-size: 11px; }
+</style>
+</head>
+<body>
+
+  <!-- Top Clinical Status Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="bed-id">BED 01</div>
+      <div class="meta-item"><span>PT:</span><strong id="pt-id">---</strong></div>
+      <div class="meta-item"><span>ICU HR:</span><strong id="icu-hr">00</strong></div>
+      <div id="alarm-banner" class="alarm-banner alarm-NORMAL">NORMAL</div>
+    </div>
+    <div class="topbar-right">
+      <div id="mode-badge" class="mode-badge mode-AI">MODE: AI_EARLY_WARNING</div>
+      <button id="btn-source" class="ctrl-btn" onclick="toggleSource()">SRC: LIVE QNET</button>
+      <button id="btn-fault" class="ctrl-btn" onclick="triggerSimFault()" style="display:none;">INJECT FAULT</button>
+    </div>
+  </header>
+
+  <!-- Main Display -->
+  <main class="main-grid">
+    <!-- Left Column: Sepsis Risk & Vitals Trend -->
+    <section class="trends-pane">
+      <div class="chart-block">
+        <div class="chart-header">
+          <div class="chart-title c-spo2">SEPSIS PROBABILITY (LGBM — 12H WINDOW)</div>
+          <div class="chart-sub" id="risk-readout">RISK: 0.00 | THRESHOLD: 0.50</div>
+        </div>
+        <canvas id="risk-canvas"></canvas>
+      </div>
+      <div class="chart-block">
+        <div class="chart-header">
+          <div class="chart-title c-hr">HEMODYNAMIC TREND — HR (GREEN) / MAP (RED)</div>
+          <div class="chart-sub">ROLLING 12-HOUR SHMEM RING</div>
+        </div>
+        <canvas id="vitals-canvas"></canvas>
+      </div>
+    </section>
+
+    <!-- Right Column: Numeric Parameter Modules -->
+    <section class="vitals-pane">
+      <div class="vital-cell">
+        <div class="vital-head"><span class="c-hr">HR</span><span class="vital-limits">60 - 100</span></div>
+        <div class="vital-value c-hr" id="val-hr">--</div>
+        <div class="vital-unit">bpm</div>
+      </div>
+
+      <div class="vital-cell">
+        <div class="vital-head"><span class="c-spo2">SpO2</span><span class="vital-limits">94 - 100</span></div>
+        <div class="vital-value c-spo2" id="val-spo2">--</div>
+        <div class="vital-unit">%</div>
+      </div>
+
+      <div class="vital-cell">
+        <div class="vital-head"><span class="c-art">MAP / SBP</span><span class="vital-limits">&gt; 65</span></div>
+        <div class="vital-value c-art" id="val-map">--</div>
+        <div class="vital-unit" id="val-sbp">SBP -- mmHg</div>
+      </div>
+
+      <div class="vital-cell">
+        <div class="vital-head"><span class="c-resp">RESP</span><span class="vital-limits">12 - 20</span></div>
+        <div class="vital-value c-resp" id="val-resp">--</div>
+        <div class="vital-unit">br/min</div>
+      </div>
+
+      <div class="vital-cell">
+        <div class="vital-head"><span class="c-std">TEMP</span><span class="vital-limits">36.0 - 38.0</span></div>
+        <div class="vital-value c-std" id="val-temp">--</div>
+        <div class="vital-unit">&deg;C</div>
+      </div>
+
+      <div class="vital-cell">
+        <div class="vital-head"><span class="c-std">LACTATE</span><span class="vital-limits">&lt; 2.0</span></div>
+        <div class="vital-value c-std" id="val-lac">--</div>
+        <div class="vital-unit">mmol/L</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom QNX Microkernel & Safety Telemetry Strip -->
+  <footer class="qnx-bar">
+    <div class="qnx-metrics">
+      <div class="qnx-kv"><span>SIRS:</span><strong id="qnx-sirs">0/4</strong></div>
+      <div class="qnx-kv"><span>qSOFA:</span><strong id="qnx-qsofa">0/3</strong></div>
+      <div class="qnx-kv"><span>SHOCK:</span><strong id="qnx-shock">NO</strong></div>
+      <div class="qnx-kv"><span>SHMEM RING:</span><strong id="qnx-ring">0/12 (PROT_READ)</strong></div>
+      <div class="qnx-kv"><span>SAFETY WCET:</span><strong id="qnx-wcet">-- us</strong></div>
+    </div>
+    <div class="qnx-path" id="qnx-path">/net/bed_01/dev/sepsis/risk</div>
+  </footer>
+
+<script>
+  const API_URL = "http://localhost:8080/risk";
+  let useSim = false;
+  let simHour = 1;
+  let simFaultTicks = 0;
+
+  const MAX_POINTS = 24;
+  const history = { risk: [], hr: [], map: [] };
+
+  function fmt(v, dec = 0) {
+    return (v === null || v === undefined || Number.isNaN(v)) ? "--" : Number(v).toFixed(dec);
+  }
+
+  function updateUI(d) {
+    document.getElementById("pt-id").textContent = d.patient_id ?? "---";
+    document.getElementById("icu-hr").textContent = String(d.icu_hour ?? 0).padStart(2, "0");
+
+    // Vitals
+    document.getElementById("val-hr").textContent = fmt(d.hr, 0);
+    document.getElementById("val-spo2").textContent = fmt(d.o2sat, 0);
+    document.getElementById("val-map").textContent = fmt(d.map, 0);
+    document.getElementById("val-sbp").textContent = `SBP ${fmt(d.sbp, 0)} mmHg`;
+    document.getElementById("val-resp").textContent = fmt(d.resp, 0);
+    document.getElementById("val-temp").textContent = fmt(d.temp, 1);
+    document.getElementById("val-lac").textContent = fmt(d.lactate, 2);
+
+    // Alarm Banner
+    const alarmEl = document.getElementById("alarm-banner");
+    const lvl = d.alarm_level || "NORMAL";
+    alarmEl.textContent = lvl === "CRITICAL" ? "CRITICAL: SEPSIS / SHOCK" : lvl;
+    alarmEl.className = `alarm-banner alarm-${lvl}`;
+
+    // System Mode Badge
+    const modeEl = document.getElementById("mode-badge");
+    const isFallback = d.mode === "DETERMINISTIC_FALLBACK";
+    modeEl.textContent = `MODE: ${d.mode || "AI_EARLY_WARNING"}`;
+    modeEl.className = `mode-badge ${isFallback ? "mode-FALLBACK" : "mode-AI"}`;
+
+    // QNX Strip
+    document.getElementById("qnx-sirs").textContent = `${d.sirs ?? 0}/4`;
+    document.getElementById("qnx-qsofa").textContent = `${d.qsofa ?? 0}/3`;
+    document.getElementById("qnx-shock").textContent = d.shock_flag ? "YES" : "NO";
+    document.getElementById("qnx-ring").textContent = `${d.ring_count ?? 0}/12 (PROT_READ)`;
+    document.getElementById("qnx-wcet").textContent = `${d.wcet_us ?? 0} us`;
+
+    const riskVal = isFallback ? null : (d.ml_risk ?? 0);
+    document.getElementById("risk-readout").textContent =
+      `RISK: ${riskVal === null ? "OFFLINE (HAM RECOVERY)" : riskVal.toFixed(2)} | THRESHOLD: 0.50`;
+
+    // Append History
+    history.risk.push(riskVal);
+    history.hr.push(d.hr ?? null);
+    history.map.push(d.map ?? null);
+    if (history.risk.length > MAX_POINTS) {
+      history.risk.shift(); history.hr.shift(); history.map.shift();
+    }
+
+    drawRiskChart();
+    drawVitalsChart();
+  }
+
+  function prepCanvas(id) {
+    const c = document.getElementById(id);
+    const r = c.getBoundingClientRect();
+    c.width = r.width * devicePixelRatio;
+    c.height = r.height * devicePixelRatio;
+    const ctx = c.getContext("2d");
+    ctx.scale(devicePixelRatio, devicePixelRatio);
+    return { ctx, w: r.width, h: r.height };
+  }
+
+  function drawGrid(ctx, w, h, rows = 4) {
+    ctx.strokeStyle = "#161c22";
+    ctx.lineWidth = 1;
+    for (let i = 1; i < rows; i++) {
+      const y = (h / rows) * i;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+  }
+
+  function drawLine(ctx, data, w, h, minV, maxV, color) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    let started = false;
+    data.forEach((v, i) => {
+      if (v === null || Number.isNaN(v)) { started = false; return; }
+      const x = (i / (MAX_POINTS - 1)) * w;
+      const y = h - ((Math.max(minV, Math.min(maxV, v)) - minV) / (maxV - minV)) * h;
+      if (!started) { ctx.moveTo(x, y); started = true; } else { ctx.lineTo(x, y); }
+    });
+    ctx.stroke();
+  }
+
+  function drawRiskChart() {
+    const { ctx, w, h } = prepCanvas("risk-canvas");
+    drawGrid(ctx, w, h, 4);
+    // 0.50 Threshold Line
+    ctx.strokeStyle = "#5c2b29";
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(0, h * 0.5); ctx.lineTo(w, h * 0.5); ctx.stroke();
+    ctx.setLineDash([]);
+    drawLine(ctx, history.risk, w, h, 0, 1, "#00d8ff");
+  }
+
+  function drawVitalsChart() {
+    const { ctx, w, h } = prepCanvas("vitals-canvas");
+    drawGrid(ctx, w, h, 4);
+    drawLine(ctx, history.hr, w, h, 40, 160, "#00e676");
+    drawLine(ctx, history.map, w, h, 40, 160, "#ff3b30");
+  }
+
+  function toggleSource() {
+    useSim = !useSim;
+    const btn = document.getElementById("btn-source");
+    const faultBtn = document.getElementById("btn-fault");
+    btn.textContent = useSim ? "SRC: LOCAL SIM" : "SRC: LIVE QNET";
+    btn.classList.toggle("active", useSim);
+    faultBtn.style.display = useSim ? "inline-block" : "none";
+  }
+
+  function triggerSimFault() {
+    simFaultTicks = 3; // Simulates 3s fallback before HAM restores ML
+  }
+
+  function generateSimTick() {
+    simHour++;
+    const prog = Math.min(1, simHour / 20);
+    const hr = 82 + prog * 36 + (Math.random() * 4 - 2);
+    const map = 82 - prog * 24 + (Math.random() * 3 - 1.5);
+    const resp = 16 + prog * 10;
+    const temp = 37.1 + prog * 1.6;
+    const lac = 1.1 + prog * 1.8;
+    const risk = Math.min(0.96, 0.12 + prog * 0.78);
+    const inFault = simFaultTicks > 0;
+    if (inFault) simFaultTicks--;
+
+    const sirs = (temp > 38 ? 1 : 0) + (hr > 90 ? 1 : 0) + (resp > 20 ? 1 : 0);
+    const qsofa = (resp >= 22 ? 1 : 0) + (map < 70 ? 1 : 0);
+    const shock = (map < 65 || lac >= 2.0) ? 1 : 0;
+    const alarm = (qsofa >= 2 || shock) ? "CRITICAL" : (sirs >= 2 ? "WARNING" : "NORMAL");
+
+    updateUI({
+      patient_id: "p100428",
+      icu_hour: simHour,
+      mode: inFault ? "DETERMINISTIC_FALLBACK" : "AI_EARLY_WARNING",
+      ml_risk: risk,
+      hr, o2sat: 97 - prog * 4, map, sbp: map + 28, resp, temp, lactate: lac,
+      sirs, qsofa, shock_flag: shock, alarm_level: alarm,
+      ring_count: Math.min(12, simHour),
+      wcet_us: Math.floor(3 + Math.random() * 3)
+    });
+  }
+
+  async function poll() {
+    if (useSim) { generateSimTick(); return; }
+    try {
+      const res = await fetch(API_URL, { cache: "no-store" });
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      updateUI(data);
+    } catch {
+      document.getElementById("qnx-path").textContent = "WAITING FOR /net/bed_01/dev/sepsis/risk ...";
+    }
+  }
+
+  setInterval(poll, 1000);
+  window.addEventListener("resize", () => { drawRiskChart(); drawVitalsChart(); });
+</script>
+</body>
+</html>
