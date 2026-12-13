@@ -1,0 +1,32 @@
+[image=20m]
+[virtual=x86_64,multiboot] boot = {
+    startup-x86 -D8250..115200 -zz
+    PATH=/proc/boot
+    LD_LIBRARY_PATH=/proc/boot
+    LDQNX=/proc/boot/ldqnx-64.so.2 procnto-smp-instr
+}
+[+script] startup-script = {
+    devc-ser8250 -e -b115200 3f8,4 &
+    waitfor /dev/ser1 10
+    reopen /dev/ser1
+    ksh /proc/boot/check
+}
+libc.so.6
+libm.so.3
+libgcc_s.so.1
+libsecpol.so.1
+libslog2.so.1
+ldqnx-64.so.2
+[type=link] /usr/lib/ldqnx-64.so.2=/proc/boot/ldqnx-64.so.2
+devc-ser8250
+ksh
+plms
+components=./components
+[perms=0444] fixture=../../.local_data/monitor_synthetic.txt
+[perms=0444] expected=../../.local_data/monitor_expected.txt
+[perms=0444] worker.conf=../demo_scripts/worker.conf
+check={
+    components < /proc/boot/fixture
+    plms -d /proc/boot/worker.conf && echo PLMS_OK
+    echo MONITOR_COMPLETE
+}

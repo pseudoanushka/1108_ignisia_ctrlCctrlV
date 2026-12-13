@@ -1,5 +1,8 @@
 #include "risk.h"
 #include <math.h>
+#ifdef RISK_MESH
+#include "lgbm_model.h"
+#else
 #ifdef RISK_LIGHTGBM
 #include "trees.inc"
 #else
@@ -10,6 +13,7 @@ static double sigmoid(double x) {
     double z = exp(-fabs(x));
     return x >= 0 ? 1 / (1 + z) : z / (1 + z);
 }
+#endif
 
 /* Oldest to newest. Time offsets are relative to the current row. */
 static int stats(const risk_state *s, unsigned col, unsigned window, double *f) {
@@ -78,6 +82,11 @@ int risk_step(risk_state *state, const double fields[40], risk_result *out) {
         features[k++] = fields[i];
         features[k++] = !!isnan(fields[i]);
     }
+#ifdef RISK_MESH
+    lgbm_result prediction;
+    if (lgbm_predict_sepsis(features, k, &prediction)) return -2;
+    *out = (risk_result){prediction.raw, prediction.calibrated};
+#else
 #ifdef RISK_LIGHTGBM
     double logit = tree_margin(features);
 #else
@@ -98,6 +107,7 @@ int risk_step(risk_state *state, const double fields[40], risk_result *out) {
     double calibrated = sigmoid(cal_slope * (log(p) - log1p(-p)) + cal_intercept);
     if (!isfinite(calibrated)) return -2;
     *out = (risk_result){raw, calibrated};
+#endif
     *state = next;
     return 0;
 }
