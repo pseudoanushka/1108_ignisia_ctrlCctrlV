@@ -32,7 +32,11 @@ ifconfig vtnet1 inet 10.0.0.1 netmask 255.255.255.0 up
 ```
 
 The existing HOSTNAME and IP_ADDR settings are preserved. These files passed
-shell syntax checks. Reboot persistence has **not yet been exercised**.
+shell syntax checks. Restart persistence was subsequently verified on both
+guests: host-only SSH, internal IPs and the `/opt` link returned without
+manual reconfiguration. The guests were orderly shut down with `shutdown -b`
+(which halts rather than reboots), then restarted through VirtualBox. For
+future guest-initiated reboots use `shutdown -S reboot`.
 Applications are started manually, not automatically on boot:
 
 ```sh
@@ -61,7 +65,40 @@ the absolute path `/opt/mesh/worker.conf`; the startup script now uses it.
 - No patient feed, fault injection, model training or external B evaluation
   was run during this deployment. An empty snapshot does not test inference.
 
-Next acceptance steps: verify persistence through a controlled reboot, restart
-services, run an explicitly selected replay, and check both browser dashboards.
-Fault injection remains a separate manual developer test. The development
-image's existing password authentication has not been hardened or replaced.
+## Two-VM replay acceptance
+
+The follow-up test on 2026-12-14 passed after restarting both guests and
+manually restarting their services. `tests/live_mesh_acceptance_v01.json`
+records the aggregate result; `tests/live_mesh_check.py` reproduces the
+read-only acceptance check against running VMs.
+
+The existing `build/sample.psv` was checked against the pinned Site A tune
+manifest and original record hash, then transferred to bed_01. Only its first
+12 hours were replayed, once, at five seconds per hour. No B records were read.
+The first browser harness attempt failed before replay; its cleanup order and
+handling of transient reads were corrected. The successful harness attached
+during the same replay at hour 6 and observed updates through hour 12.
+
+- Both final 12-hour histories, HR/MAP values and scores matched the saved
+  QNX `capture.json` reference exactly; final displayed risk was 24.0%.
+- Both roles displayed the expected risk, and nurse history contained 12 rows.
+- Desktop and mobile widths had no horizontal overflow; no JavaScript page
+  errors or developer controls were present.
+- After replay ended, both browser views cleared measurements and history.
+- The real QNX transport legs used strict mutual TLS; browser tests used local
+  loopback HTTP. This does not verify remote-device browser enrollment.
+- Bedside status showed 12 ingested hours, a fresh ML heartbeat and zero
+  recorded ML restarts. Stale observations still cleared the UI despite that
+  fresh worker heartbeat.
+
+Screenshots and detailed local logs remain in ignored `build/` files.
+The local display launcher serves `http://127.0.0.1:8767/` and
+`http://127.0.0.1:8768/`; after this finite replay they report paused/stale.
+The guest applications require manual startup after reboot. To replay another
+encounter, restart the bedside guest first; never append a new encounter to
+the old ring. Start the acceptance checker before launching telemetry.
+
+Remaining acceptance work: remote-device HTTPS enrollment on the current
+Wi-Fi address and manual fault injection. The development image's existing
+password authentication has not been hardened or replaced. This is transport
+and runtime acceptance on a bounded replay, not clinical validation.
