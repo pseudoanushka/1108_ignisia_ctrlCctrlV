@@ -25,11 +25,24 @@ snapshots with saved probabilities, parse scripts and dry-run the QPLMS config.
 The minimal image omits slogger2 and may log a warning during the dry run.
 The two-VM replay and actual fault injection are separate acceptance tests.
 
-Packaging creates **qnx-sepsis-mesh/build/deploy/bed_01** and
-**qnx-sepsis-mesh/build/deploy/nurse_station**. Each invocation replaces both
-30-day test identities. Deploy the pair together. Protect these local folders
-and keep the unencrypted development keys private. The CA signing key is discarded.
-The bundled synthetic PSV contains 72 hours and a discarded placeholder label.
+Packaging creates four private folders under **qnx-sepsis-mesh/build/monitor**.
+Deploy bed_01 and nurse_station to QNX, bed_view and nurse_view to their
+respective display workstations. Ignore old build/deploy folders from earlier
+versions. Each invocation rotates all three independent CA pairs. Replace all
+four folders together. Test credentials expire after 30 days. Limit access to
+the unencrypted keys and use separate OS accounts or machines for the displays.
+No observations are bundled. An explicit PSV is required for replay.
+
+| Link | Source | Destination | Peer names |
+|---|---|---|---|
+| Internal ICU network | nurse_station 10.0.0.2 | 10.0.0.1 port 8443 | nurse-station.mesh / bed-01.mesh |
+| Bed display | bed_view 192.168.56.1 | 192.168.56.10 port 9443 | bed-view.mesh / bed-display.mesh |
+| Nurse display | nurse_view 192.168.57.1 | 192.168.57.10 port 9443 | nurse-view.mesh / nurse-display.mesh |
+
+All three links use mutual TLS 1.3. Only the internal nurse proxy fetches
+the bedside snapshot. The nurse display reads that proxy through its own
+network. There is no path in the display API to request a different bed,
+trigger a replay, acknowledge an alarm or change a parameter.
 
 ## VirtualBox preparation
 
@@ -39,19 +52,32 @@ PCI server, io-sock, mods-pci.so, devs-em.so, ifconfig, ksh as /bin/sh,
 on, slay, waitfor, slogger2, plms, libc, libm, libgcc_s, libsecpol, libslog2,
 libsocket.so.4, libssl.so.3 and libcrypto.so.3. Use a dedicated development
 image with permissions to attach paths, use shared memory and run FIFO 60.
+Start slogger2 and random before the network stack. Verify /dev/random is
+ready. Minimal images need libqcrypto, qcrypto-openssl-3.so and the SDK's
+/etc/qcrypto.conf with `openssl-3 tags=*`. See tests/loopback.py.
 Use a fresh guest without an existing PLMS service. The test IFS produced by
 make components is a single-purpose test image.
 
 Copy the **contents** of each role folder to /opt/mesh on its corresponding
 guest via your trusted image provisioning channel. Keep each key on its own VM.
-Use a single internal adapter on each VM. For existing VMs with these names,
-configure adapter 1 in PowerShell using [VBoxManage](https://docs.oracle.com/en/virtualization/virtualbox/7.2/user/vboxmanage.html).
+For the Windows lab use two distinct [host-only networks](https://docs.oracle.com/en/virtualization/virtualbox/7.1/user/networkingdetails.html).
+In VirtualBox Network Manager create one with host address 192.168.56.1/24
+and another with 192.168.57.1/24. Disable DHCP, bridging, forwarding and
+Internet sharing for both. Check the adapter names using the first command
+below and substitute the actual names. Keep NIC 1 on a separate internal
+network shared only between these two guests. Disable additional adapters.
+A single Windows host can access both networks in this lab. Physical
+segmentation requires separately isolated workstations and network enforcement.
 
 ```powershell
 $vbox = "$env:ProgramFiles\Oracle\VirtualBox\VBoxManage.exe"
+& $vbox list hostonlyifs
+$net = @{bed_01="VirtualBox Host-Only Ethernet Adapter"; nurse_station="VirtualBox Host-Only Ethernet Adapter #2"}
 foreach ($vm in "bed_01","nurse_station") {
     & $vbox modifyvm $vm --nic1 intnet --intnet1 sepsis-lab --nictype1 82540EM --cableconnected1 on
     if ($LASTEXITCODE) { throw "Adapter setup failed" }
+    & $vbox modifyvm $vm --nic2 hostonly --hostonlyadapter2 $net[$vm] --nictype2 82540EM --cableconnected2 on
+    if ($LASTEXITCODE) { throw "Display adapter setup failed" }
     & $vbox startvm $vm
 }
 ```
@@ -64,7 +90,7 @@ For a running stack lacking these modules use `mount -T io-sock pci` then
 
 ```sh
 cd /opt/mesh
-chmod 600 key.pem
+chmod 600 key.pem display/key.pem
 chmod 700 risk_bridge
 io-sock -m pci -d em
 ifconfig -a
@@ -74,6 +100,7 @@ Use the displayed adapter name if it differs from em0. On bed_01 run
 
 ```sh
 ifconfig em0 inet 10.0.0.1 netmask 255.255.255.0 up
+ifconfig em1 inet 192.168.56.10 netmask 255.255.255.0 up
 chmod 700 sepsis_rm telemetry_sim ml_predictor fault_probe
 sh start_bed01.sh
 ```
@@ -82,24 +109,84 @@ On nurse_station run
 
 ```sh
 ifconfig em0 inet 10.0.0.2 netmask 255.255.255.0 up
+ifconfig em1 inet 192.168.57.10 netmask 255.255.255.0 up
 sh start_nurse.sh
 ```
 
-The nurse polls /net/bed_01/dev/sepsis/risk once per second. This local
-proxy requires a full-line read with a 2048-byte buffer. Each open fetches
+The nurse gateway reads /net/bed_01/dev/sepsis/risk on demand. This local
+proxy requires a full-line read with a 4096-byte buffer. Each open fetches
 one fresh line over TCP 8443 with TLS 1.3 and peer name checks. A transport
-failure produces REMOTE_UNAVAILABLE. The bridge exports only risk.
+failure clears the display. The bridge exports the read-only risk snapshot.
 Bedside reads also support /dev/sepsis/status and /dev/sepsis/trend.
 Writes to ingest and result are local, owner-only, native binary structs.
 Processes under that account are trusted. The worker maps history read-only
 but shared account privileges do not provide a hostile-process sandbox.
 
-## Acceptance checks for the next session
+## Open the monitoring displays
+
+Use Python 3.11+ on the display computers. Run one role per workstation.
+For a local two-window lab demonstration, run these in separate PowerShell
+terminals from the repository root.
+
+```powershell
+python -B qnx-sepsis-mesh/build/monitor/bed_view/display.py
+python -B qnx-sepsis-mesh/build/monitor/nurse_view/display.py
+```
+
+Open [bedside](http://127.0.0.1:8767/) and [nurse station](http://127.0.0.1:8768/)
+on their respective workstations. HTML files require their gateway. The
+browser uses loopback HTTP only. The gateway authenticates the QNX guest via
+TLS. Local OS access is trusted. Do not expose or reverse-proxy the loopback
+ports. These are development displays without clinician accounts.
+
+The guest launchers start without a dataset. To replay one authorized Site A
+record from a separate bedside console after startup, run
+`/opt/mesh/telemetry_sim /absolute/path/to/record.psv 1`. The simulator
+discards the label and substitutes a local ID. The display gateway drops
+the ID, execution time and ring metadata. The page clears readings on
+failure or after the larger of four seconds and three replay intervals
+without a new row. A model heartbeat does not extend the observation age.
+
+## Repeatable local checks
+
+With the build and all four bundles in place, the private A manifest kit,
+Site A data and Playwright Chromium installed, run
+
+```powershell
+python -B qnx-sepsis-mesh/tests/capture.py
+python -B qnx-sepsis-mesh/tests/loopback.py
+python -B qnx-sepsis-mesh/tests/display_check.py
+```
+
+The first script processes 12 hours from a hash-checked Site A tune record
+in a diskless QNX guest. The second checks that the compiled bedside bridge,
+nurse proxy and both display listeners reproduce the snapshot over io-sock
+and mutual TLS, with temporary keys and alias addresses on one QNX guest.
+It does not exercise physical adapters. The third uses the captured payload
+on temporary local TLS endpoints and checks both browser layouts, credential isolation, HTTP
+restrictions and data expiry. Files in build including the capture, serial
+logs, IFS images and screenshots are private. Never distribute that directory.
+
+## Security review scope
+
+Local regression tests confirm strict certificate verification, rejection
+of swapped display credentials, cross-origin requests, unexpected hosts,
+POST requests and unlisted routes. Responses disable storage and framing.
+The gateway validates the history sequence, missing-score state and current
+values before releasing a fixed set of fields. No display accepts HTML from
+the transport. A missing measurement is separate from an unavailable feed.
+
+These checks cover the isolated development setup. Anyone with access to
+the local display account can read its data, and anyone with its private
+key can impersonate that workstation. The QNX bridge handles one connection
+at a time. Concurrent load, availability under sustained traffic, certificate
+revocation and isolation between real network interfaces remain unverified.
+
+## Manual two-VM acceptance checks
 
 1. Compare local and remote risk for matching ICU hours. Expect brief fallback
-   while each new row awaits scoring. Inspect sample_ms_ago independently of
-   worker liveness. After replay ends the worker keeps reporting the final
-   hour. Reboot the bedside VM to clear the encounter before another replay.
+   while each new row awaits scoring. After replay ends confirm both pages
+   clear. Reboot the bedside VM before another encounter.
 2. After 12 rows, run `sh /opt/mesh/inject_fault.sh` on the bedside guest
    while the score is fresh. This deliberately kills the single identified
    ml_predictor. Confirm PID change, ring_count 12, continued hour progression
@@ -109,7 +196,7 @@ but shared account privileges do not provide a hostile-process sandbox.
 3. Check stale mode separately during a worker pause longer than two seconds.
    A fresh heartbeat restores AI mode. The manager only advances v02 once per
    scored hour. Deduplicate delivered flags by encounter and ICU hour.
-4. Disconnect the internal link and check REMOTE_UNAVAILABLE while bedside
+4. Disconnect the internal link and check the nurse view clears while bedside
    processing continues. Restore the link and verify fresh remote reads.
 5. For an authorized single historical Site A replay, use
    `sh start_bed01.sh /absolute/path/to/record.psv 1` on a fresh guest.

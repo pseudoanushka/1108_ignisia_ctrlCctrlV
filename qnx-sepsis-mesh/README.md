@@ -4,6 +4,13 @@ Offline replay prototype for two isolated x86-64 guests. See the
 [deployment guide](DEPLOY.md) for building, staging and testing.
 Do not use this prototype for patient care.
 
+The read-only displays use frontend_stiched/icu_bedside_and_nurse.html.
+The bedside view shows the current six measurements, risk, screening
+criteria and trends. The nurse station also shows the hourly bed history.
+Each display has a separate network interface, trust domain and gateway
+configuration. See [display startup](DEPLOY.md#open-the-monitoring-displays).
+No feed is selected by default.
+
 ## Model export
 
 The C11 function in qnx_src/lgbm_model.c takes 522 ordered double features
