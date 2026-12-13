@@ -9,7 +9,7 @@ if [ -e /dev/sepsis/status ] || [ -e /dev/shmem/bed_01_ring ] || [ -e /dev/plms 
     echo "Use a fresh dedicated bedside guest" >&2
     exit 1
 fi
-plms -d worker.conf
+plms -d /opt/mesh/worker.conf
 on -p 60f /opt/mesh/sepsis_rm &
 waitfor /dev/sepsis/status 5
 waitfor /dev/shmem/bed_01_ring 5

@@ -46,6 +46,12 @@ trigger a replay, acknowledge an alarm or change a parameter.
 
 ## VirtualBox preparation
 
+For the deployed QNX 8 `mkqnximage` guests, use the
+[verified virtio setup](VIRTUALBOX_LAB.md). Those guests have **Adapter 1
+host-only (`vtnet0`) and Adapter 2 internal (`vtnet1`)**. The em-driver
+example below describes a different image layout; do not apply it to the
+running lab VMs.
+
 Use two powered-off copies of a bootable QNX 8 x86-64 development VM.
 Each needs a writable /opt/mesh directory, a synchronized clock, entropy,
 PCI server, io-sock, mods-pci.so, devs-em.so, ifconfig, ksh as /bin/sh,
