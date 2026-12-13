@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import shutil
+from ipaddress import IPv4Address
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization as ser
@@ -13,7 +14,7 @@ build = scripts.parent / "build"
 root = scripts.parents[1]
 
 def name(host):
-    return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, host)])
+    return x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, str(host))])
 
 
 def issue(host, key, issuer, signer, usage=None):
@@ -29,7 +30,8 @@ def issue(host, key, issuer, signer, usage=None):
                    key_agreement=False, key_cert_sign=usage is None, crl_sign=usage is None,
                    encipher_only=False, decipher_only=False), True))
     if usage:
-        builder = (builder.add_extension(x509.SubjectAlternativeName([x509.DNSName(host)]), False)
+        san = x509.IPAddress(host) if isinstance(host, IPv4Address) else x509.DNSName(host)
+        builder = (builder.add_extension(x509.SubjectAlternativeName([san]), False)
                    .add_extension(x509.ExtendedKeyUsage([usage]), False))
     return builder.sign(signer, hashes.SHA256()).public_bytes(ser.Encoding.PEM)
 

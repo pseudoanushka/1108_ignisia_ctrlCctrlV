@@ -116,9 +116,10 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        host = f"127.0.0.1:{self.server.server_port}"
+        host = f"{self.server.server_address[0]}:{self.server.server_port}"
+        scheme = "https://" if self.server.tls else "http://"
         if (self.headers.get_all("Host") != [host] or
-                self.headers.get("Origin") not in (None, "http://" + host) or
+                self.headers.get("Origin") not in (None, scheme + host) or
                 self.headers.get("Sec-Fetch-Site") not in (None, "none", "same-origin")):
             return self.reply(403)
         if self.path in self.server.assets:
@@ -138,7 +139,21 @@ class Handler(BaseHTTPRequestHandler):
     do_PUT = do_DELETE = do_PATCH = do_OPTIONS = do_POST
 
 
-def make_server(folder, port=None):
+class DisplayServer(ThreadingHTTPServer):
+    def process_request_thread(self, request, client_address):
+        if not self.tls:
+            return super().process_request_thread(request, client_address)
+        request.settimeout(5)
+        try:
+            with self.tls.wrap_socket(request, server_side=True) as stream:
+                self.finish_request(stream, client_address)
+        except OSError:
+            request.close()
+
+
+def make_server(folder, port=None, address="127.0.0.1", tls=None):
+    if address != "127.0.0.1" and (not tls or tls.verify_mode != ssl.CERT_REQUIRED):
+        raise ValueError("Network displays require mutual TLS")
     role = (folder / "role.txt").read_text(encoding="ascii").strip()
     feed = Feed(folder, role)
     assets = {}
@@ -147,7 +162,8 @@ def make_server(folder, port=None):
         if path == "/":
             content = content.replace(b'data-view="bed"', f'data-view="{role}"'.encode())
         assets[path] = (content, mime)
-    server = ThreadingHTTPServer(("127.0.0.1", ROOMS[role][1] if port is None else port), Handler)
+    server = DisplayServer((address, ROOMS[role][1] if port is None else port), Handler)
+    server.tls = tls
     server.assets, server.feed = assets, feed
     return server
 

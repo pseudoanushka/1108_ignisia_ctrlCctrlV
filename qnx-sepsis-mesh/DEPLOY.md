@@ -124,6 +124,42 @@ but shared account privileges do not provide a hostile-process sandbox.
 
 ## Open the monitoring displays
 
+### Two simultaneous screens
+
+From the repo root run `python -B qnx-sepsis-mesh/demo_scripts/screens.py`
+for two local monitors. Open both printed loopback URLs in separate windows.
+For separate devices run the following on the gateway with Python and
+cryptography installed. Substitute its current private IPv4 address.
+
+```powershell
+python -B qnx-sepsis-mesh/demo_scripts/screens.py --lan 10.120.69.76
+```
+
+This binds both HTTPS listeners to one interface. Append
+`--nurse 192.168.57.1` to bind the nurse listener to a second configured
+private interface. Neither mode changes firewall or routing rules.
+Keep inbound access limited to authorized viewing devices on trusted networks.
+The host must still reach the QNX guest interfaces listed above.
+
+1. The launcher prints a private enrollment directory under build/screens.
+   Verify its monitor-ca.crt through a trusted channel and trust it for server
+   authentication in the dedicated viewing profile. Use managed test devices.
+2. Import bed.p12 on the bedside device and nurse.p12 on the nurse device.
+   Use the corresponding password from the local role-password.txt file,
+   communicated separately. Never share the whole folder or server keys.
+3. Open the printed HTTPS URLs on ports 8767 and 8768 respectively. Select
+   the matching identity if prompted. Never bypass browser trust errors.
+   A browser with client certificate support is required.
+4. Stop the foreground launcher with Ctrl+C. Credentials last 30 days.
+   For rotation, stop the launcher, securely archive the enrollment directory
+   outside the active path and restart. Re-enroll both screens and remove old
+   trust. Changing host IP also requires new enrollment.
+
+Run `python -B qnx-sepsis-mesh/tests/screens_check.py` for simultaneous
+browser and cross-role rejection checks with disposable certificates.
+
+### Single local workstation per role
+
 Use Python 3.11+ on the display computers. Run one role per workstation.
 For a local two-window lab demonstration, run these in separate PowerShell
 terminals from the repository root.
