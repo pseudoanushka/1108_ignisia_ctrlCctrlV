@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" data-view="nurse" data-phase="day" data-alarm="offline">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nurse station · Sign in</title>
+<link rel="stylesheet" href="/icu.css">
+<script defer src="/login.js"></script>
+</head>
+<body>
+<header>
+  <svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+    <rect x="1.5" y="1.5" width="37" height="37" rx="11" opacity=".5"/>
+    <path d="M5 21h8l4-10 6 19 4-9h8" stroke-linejoin="round"/>
+  </svg>
+  <div class="brand"><h1>Nurse station</h1><span>Intensive care · Monitoring console</span></div>
+  <div class="source">Restricted</div>
+  <time id="clock"></time>
+</header>
+<main class="gate">
+  <form class="card signin" id="loginForm" autocomplete="off" novalidate>
+    <h2>Sign in to monitor patients</h2>
+    <p class="hint">Authorized ICU staff only. Every sign-in is recorded.</p>
+    <label for="user">User ID</label>
+    <input id="user" name="user" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+    <p id="error" class="error" role="alert" hidden></p>
+    <button type="submit" id="signin">Sign in</button>
+    <p class="hint">The screen locks after 10 minutes without interaction.</p>
+  </form>
+  <footer><span>Patient data stays hidden until you sign in</span><span>Retrospective review only · Not for patient care</span></footer>
+</main>
+</body>
+</html>

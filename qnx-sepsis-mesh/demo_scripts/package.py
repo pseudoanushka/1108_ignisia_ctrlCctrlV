@@ -59,7 +59,12 @@ def main():
         viewer = dest / (role + "_view")
         pair(folder / "display", viewer, role + "-display.mesh", role + "-view.mesh")
         (viewer / "role.txt").write_text(role, encoding="ascii")
-        for file in ("icu_bedside_and_nurse.html", "icu.css", "icu.js"):
+        assets = ["icu_bedside_and_nurse.html", "icu.css", "icu.js"]
+        if role == "nurse":
+            # Sign-in screen. Accounts (users.json) are created on the display
+            # workstation itself and never packaged.
+            assets += ["icu_login.html", "login.js"]
+        for file in assets:
             shutil.copyfile(root / "frontend_stiched" / file, viewer / file)
         shutil.copyfile(scripts / "display.py", viewer / "display.py")
         files = ["risk_bridge"]

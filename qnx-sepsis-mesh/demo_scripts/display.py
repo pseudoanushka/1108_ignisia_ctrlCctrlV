@@ -1,8 +1,23 @@
-"""Read-only display workstation. No target administration or data files."""
+"""Read-only display workstation. No target administration or data files.
+
+The bedside display is device-trusted. The nurse station also aggregates the
+bed history, so it requires a signed-in monitoring account. Sessions lock after
+10 idle minutes and expire after a 12-hour shift.
+"""
+import argparse
+from datetime import datetime
+import getpass
+import hashlib
+import hmac
+from http.cookies import CookieError, SimpleCookie
 import json
 import math
+import os
+import re
+import secrets
 import socket
 import ssl
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -11,7 +26,15 @@ from pathlib import Path
 ROOMS = {"bed": ("192.168.56.10", 8767), "nurse": ("192.168.57.10", 8768)}
 ASSETS = {"/": ("icu_bedside_and_nurse.html", "text/html"),
           "/icu.css": ("icu.css", "text/css"), "/icu.js": ("icu.js", "text/javascript")}
+LOGIN_ASSETS = {"/login": ("icu_login.html", "text/html"), "/login.js": ("login.js", "text/javascript")}
 VITALS = ("hr", "map", "o2sat", "temp", "lactate", "resp")
+
+IDLE_S = 600            # idle auto-lock
+SHIFT_S = 12 * 3600     # absolute session lifetime
+USER_ID = re.compile(r"[a-z0-9][a-z0-9._-]{2,31}")
+MIN_PASSWORD = 10
+SCRYPT = dict(n=2 ** 14, r=8, p=1, dklen=32)
+FAILURES, LOCKOUT_S, GLOBAL_PER_MIN = 5, 900, 20
 
 
 def require(ok):
@@ -90,6 +113,116 @@ class Feed:
             self.lock.release()
 
 
+# ---------------------------------------------------------------- accounts
+
+def derive(password, salt):
+    return hashlib.scrypt(password.encode("utf-8"), salt=salt, maxmem=64 * 1024 * 1024, **SCRYPT)
+
+
+def add_user(path, user, password):
+    """Create or reset one monitoring account. Only a salted scrypt hash is stored."""
+    if not USER_ID.fullmatch(user):
+        raise ValueError("User ID: 3-32 lowercase letters, digits, dot, dash or underscore")
+    if not MIN_PASSWORD <= len(password) <= 256:
+        raise ValueError(f"Password must be {MIN_PASSWORD} to 256 characters")
+    data = json.loads(path.read_text("utf-8")) if path.exists() else {"version": 1, "users": {}}
+    salt = secrets.token_bytes(16)
+    data["users"][user] = {"salt": salt.hex(), "scrypt": derive(password, salt).hex()}
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=1), "utf-8")
+    tmp.chmod(0o600)
+    os.replace(tmp, path)
+
+
+def audit(event, user):
+    shown = user if isinstance(user, str) and USER_ID.fullmatch(user) else "<invalid>"
+    print(f"{datetime.now().isoformat(timespec='seconds')} AUTH {event} user={shown}",
+          file=sys.stderr, flush=True)
+
+
+class Denied(Exception):
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+
+
+class Accounts:
+    def __init__(self, path):
+        data = json.loads(path.read_text("utf-8"))
+        if data.get("version") != 1:
+            raise ValueError("Unsupported account file")
+        self.users = {name: (bytes.fromhex(v["salt"]), bytes.fromhex(v["scrypt"]))
+                      for name, v in data["users"].items() if USER_ID.fullmatch(name)}
+        if not self.users:
+            raise ValueError("No monitoring accounts")
+        self.decoy = (secrets.token_bytes(16), secrets.token_bytes(32))
+        self.idle, self.shift = IDLE_S, SHIFT_S
+        self.lock = threading.Lock()
+        self.failures, self.attempts, self.sessions = {}, [], {}
+
+    @staticmethod
+    def key(token):
+        return hashlib.sha256(token.encode()).hexdigest()
+
+    def login(self, user, password):
+        if not isinstance(user, str) or not isinstance(password, str) or not 0 < len(password) <= 256:
+            raise Denied(400, "Enter your user ID and password.")
+        user = user.strip().lower()
+        slot = user if USER_ID.fullmatch(user) else "<invalid>"
+        now = time.monotonic()
+        with self.lock:
+            self.attempts = [t for t in self.attempts if now - t < 60]
+            recent = [t for t in self.failures.get(slot, []) if now - t < LOCKOUT_S]
+            self.failures[slot] = recent
+            if len(self.attempts) >= GLOBAL_PER_MIN or len(recent) >= FAILURES:
+                audit("locked", user)
+                raise Denied(429, "Too many sign-in attempts. Try again later.")
+            self.attempts.append(now)
+        # Always derive, even for unknown IDs, so timing does not reveal accounts.
+        salt, expected = self.users.get(user, self.decoy)
+        ok = hmac.compare_digest(derive(password, salt), expected) and user in self.users
+        with self.lock:
+            if not ok:
+                self.failures[slot].append(now)
+                audit("failed", user)
+                raise Denied(401, "Invalid user ID or password.")
+            self.failures.pop(slot, None)
+            token = secrets.token_urlsafe(32)
+            self.sessions = {k: s for k, s in self.sessions.items() if self.alive(s, now)}
+            self.sessions[self.key(token)] = dict(user=user, created=now, last=now)
+        audit("signed-in", user)
+        return token, user
+
+    def alive(self, s, now):
+        return now - s["last"] < self.idle and now - s["created"] < self.shift
+
+    def check(self, token, touch=False):
+        """Return (user, idle seconds left) for a live session, else None."""
+        if not token:
+            return None
+        now = time.monotonic()
+        with self.lock:
+            key = self.key(token)
+            s = self.sessions.get(key)
+            if s is None:
+                return None
+            if not self.alive(s, now):
+                del self.sessions[key]
+                audit("locked-idle", s["user"])
+                return None
+            if touch:
+                s["last"] = now
+            return s["user"], int(min(self.idle - (now - s["last"]), self.shift - (now - s["created"])))
+
+    def logout(self, token):
+        with self.lock:
+            s = self.sessions.pop(self.key(token), None) if token else None
+        if s:
+            audit("signed-out", s["user"])
+
+
+# ---------------------------------------------------------------- HTTP
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "Monitor"
     sys_version = ""
@@ -101,7 +234,9 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def reply(self, status, body=b"", mime="text/plain"):
+    def reply(self, status, body=b"", mime="text/plain", cookie=None):
+        if isinstance(body, str):
+            body = body.encode()
         self.send_response(status)
         self.send_header("Content-Type", mime + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -112,20 +247,56 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; "
                          "style-src 'self'; connect-src 'self'; base-uri 'none'; "
                          "frame-ancestors 'none'; form-action 'none'")
+        if cookie is not None:
+            self.send_header("Set-Cookie", cookie)
         self.end_headers()
         self.wfile.write(body)
 
-    def do_GET(self):
+    def json(self, status, payload, cookie=None):
+        self.reply(status, json.dumps(payload, allow_nan=False), "application/json", cookie)
+
+    def origin(self):
         host = f"{self.server.server_address[0]}:{self.server.server_port}"
-        scheme = "https://" if self.server.tls else "http://"
-        if (self.headers.get_all("Host") != [host] or
-                self.headers.get("Origin") not in (None, scheme + host) or
-                self.headers.get("Sec-Fetch-Site") not in (None, "none", "same-origin")):
+        return host, ("https://" if self.server.tls else "http://") + host
+
+    def allowed(self):
+        host, origin = self.origin()
+        return (self.headers.get_all("Host") == [host] and
+                self.headers.get("Origin") in (None, origin) and
+                self.headers.get("Sec-Fetch-Site") in (None, "none", "same-origin"))
+
+    def token(self):
+        try:
+            cookie = SimpleCookie(self.headers.get("Cookie", ""))
+        except CookieError:
+            return None
+        return cookie["sid"].value if "sid" in cookie else None
+
+    def cookie(self, value, max_age=None):
+        parts = [f"sid={value}", "Path=/", "HttpOnly", "SameSite=Strict"]
+        if max_age is not None:
+            parts.append(f"Max-Age={max_age}")
+        if self.server.tls:
+            parts.append("Secure")
+        return "; ".join(parts)
+
+    def do_GET(self):
+        if not self.allowed():
             return self.reply(403)
-        if self.path in self.server.assets:
+        accounts = self.server.accounts
+        session = accounts.check(self.token()) if accounts else None
+        if accounts and self.path == "/" and not session:
+            return self.reply(200, *self.server.assets["/login"])
+        if self.path in self.server.assets and self.path != "/login":
             return self.reply(200, *self.server.assets[self.path])
+        if accounts and self.path == "/api/session":
+            if not session:
+                return self.json(401, {"state": "locked"})
+            return self.json(200, {"user": session[0], "idle_s": session[1]})
         if self.path != "/api/observation":
             return self.reply(404)
+        if accounts and not session:
+            return self.json(401, {"state": "locked"})
         try:
             data = self.server.feed.read()
             body = json.dumps(data, allow_nan=False).encode()
@@ -134,12 +305,50 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, body, "application/json")
 
     def do_POST(self):
+        accounts = self.server.accounts
+        if not accounts or self.path not in ("/api/login", "/api/logout", "/api/activity"):
+            return self.reply(405)
+        # State changes need an explicit same-origin Origin and a JSON body: a
+        # cross-site form cannot produce either, and the cookie is SameSite=Strict.
+        if not self.allowed() or self.headers.get("Origin") != self.origin()[1]:
+            return self.reply(403)
+        if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
+            return self.reply(415)
+        try:
+            length = int(self.headers.get("Content-Length", ""))
+        except ValueError:
+            return self.reply(411)
+        if not 0 <= length <= 1024:
+            return self.reply(413)
+        try:
+            payload = json.loads(self.rfile.read(length) or b"{}")
+        except (ValueError, UnicodeDecodeError):
+            return self.json(400, {"error": "Invalid request."})
+        if self.path == "/api/logout":
+            accounts.logout(self.token())
+            return self.json(200, {"state": "signed-out"}, self.cookie("", 0))
+        if self.path == "/api/activity":
+            session = accounts.check(self.token(), touch=True)
+            if not session:
+                return self.json(401, {"state": "locked"})
+            return self.json(200, {"user": session[0], "idle_s": session[1]})
+        if not isinstance(payload, dict):
+            return self.json(400, {"error": "Invalid request."})
+        try:
+            token, user = accounts.login(payload.get("user"), payload.get("password"))
+        except Denied as denied:
+            return self.json(denied.status, {"error": str(denied)})
+        self.json(200, {"user": user}, self.cookie(token))
+
+    def do_PUT(self):
         self.reply(405)
 
-    do_PUT = do_DELETE = do_PATCH = do_OPTIONS = do_POST
+    do_DELETE = do_PATCH = do_OPTIONS = do_PUT
 
 
 class DisplayServer(ThreadingHTTPServer):
+    daemon_threads = True
+
     def process_request_thread(self, request, client_address):
         if not self.tls:
             return super().process_request_thread(request, client_address)
@@ -151,24 +360,56 @@ class DisplayServer(ThreadingHTTPServer):
             request.close()
 
 
-def make_server(folder, port=None, address="127.0.0.1", tls=None):
+def make_server(folder, port=None, address="127.0.0.1", tls=None, accounts=None):
     if address != "127.0.0.1" and (not tls or tls.verify_mode != ssl.CERT_REQUIRED):
         raise ValueError("Network displays require mutual TLS")
     role = (folder / "role.txt").read_text(encoding="ascii").strip()
     feed = Feed(folder, role)
     assets = {}
-    for path, (filename, mime) in ASSETS.items():
+    for path, (filename, mime) in (ASSETS | (LOGIN_ASSETS if role == "nurse" else {})).items():
         content = (folder / filename).read_bytes()
         if path == "/":
             content = content.replace(b'data-view="bed"', f'data-view="{role}"'.encode())
         assets[path] = (content, mime)
+    users = None
+    if role == "nurse":
+        path = Path(accounts) if accounts else folder / "users.json"
+        if not path.exists():
+            raise ValueError("The nurse station needs a monitoring account. "
+                             "Run: python display.py --add-user <user-id>")
+        users = Accounts(path)
     server = DisplayServer((address, ROOMS[role][1] if port is None else port), Handler)
     server.tls = tls
-    server.assets, server.feed = assets, feed
+    server.assets, server.feed, server.accounts = assets, feed, users
     return server
 
 
-if __name__ == "__main__":
-    with make_server(Path(__file__).resolve().parent) as server:
+def main():
+    here = Path(__file__).resolve().parent
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--add-user", metavar="USER_ID",
+                        help="Create or reset a nurse-station monitoring account, then exit")
+    args = parser.parse_args()
+    if args.add_user:
+        if (here / "role.txt").read_text(encoding="ascii").strip() != "nurse":
+            raise SystemExit("Only the nurse station display uses monitoring accounts")
+        password = getpass.getpass("New password: ")
+        if password != getpass.getpass("Repeat password: "):
+            raise SystemExit("Passwords do not match")
+        try:
+            add_user(here / "users.json", args.add_user.strip().lower(), password)
+        except ValueError as error:
+            raise SystemExit(str(error))
+        print("Account saved. Keep users.json on this workstation only.")
+        return
+    try:
+        server = make_server(here)
+    except ValueError as error:
+        raise SystemExit(str(error))
+    with server:
         print(f"Open http://127.0.0.1:{server.server_port}/", flush=True)
         server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

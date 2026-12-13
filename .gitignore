@@ -2,6 +2,8 @@
 venv/
 .env
 .env.local
+# Nurse-station monitoring accounts (salted hashes, still private)
+users.json
 
 # Python
 __pycache__/

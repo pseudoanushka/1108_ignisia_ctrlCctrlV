@@ -149,6 +149,42 @@ policy: a compromised monitoring account can still read the channel.
 
 ## Open the monitoring displays
 
+### Nurse station sign-in
+
+The bedside screen is device-trusted and shows only its own bed. The nurse
+station aggregates the hourly bed history, so it shows no patient data until a
+monitoring account signs in. It refuses to start without at least one account.
+Create accounts on the nurse display workstation itself:
+
+```powershell
+python -B qnx-sepsis-mesh/build/monitor/nurse_view/display.py --add-user nurse.a
+```
+
+The command prompts twice for a password of at least 10 characters. It
+writes users.json next to display.py, storing only a per-account salt and an
+scrypt hash. Packaging never includes users.json, and Git ignores it. Run the
+same command to reset a password.
+
+- Without a session, the screen shows the sign-in page and the observation
+  API returns 401. Polling never extends a session.
+- A session cookie is HttpOnly and SameSite=Strict, plus Secure over the
+  HTTPS screens. The server keeps only a hash of each session token.
+- Sign-in, sign-out and activity requests must carry this display's own
+  Origin and a JSON body.
+- Touch, pointer, wheel or keyboard input counts as activity. After 9 idle
+  minutes the screen warns; at 10 it locks back to the sign-in page.
+  Sessions also end after 12 hours.
+- Five failed attempts for one user ID lock that ID for 15 minutes. All
+  sign-ins are limited to 20 per minute. Unknown IDs take the same hashing
+  time as real ones, and errors don't reveal which part was wrong.
+- Each sign-in, failure, lockout, sign-out and idle lock is written to the
+  gateway's stderr with a timestamp and user ID. Passwords are never logged.
+
+This sits above the kernel credential gate below. The gate decides which QNX
+process may read the risk channel; sign-in decides which person may view it.
+Accounts are local to one workstation. There is no central directory, no
+password recovery and no second factor.
+
 ### Two simultaneous screens
 
 From the repo root run `python -B qnx-sepsis-mesh/demo_scripts/screens.py`
@@ -224,7 +260,8 @@ python -B qnx-sepsis-mesh/build/monitor/nurse_view/display.py
 ```
 
 Open [bedside](http://127.0.0.1:8767/) and [nurse station](http://127.0.0.1:8768/)
-on their respective workstations. HTML files require their gateway. The
+on their respective workstations. Create a nurse account first and sign in
+on the nurse station; see [Nurse station sign-in](#nurse-station-sign-in). HTML files require their gateway. The
 browser uses loopback HTTP only. The gateway authenticates the QNX guest via
 TLS. Local OS access is trusted. Do not expose or reverse-proxy the loopback
 ports. These are development displays without clinician accounts.
