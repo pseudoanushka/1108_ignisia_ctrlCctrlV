@@ -128,6 +128,25 @@ Writes to ingest and result are local, owner-only, native binary structs.
 Processes under that account are trusted. The worker maps history read-only
 but shared account privileges do not provide a hostile-process sandbox.
 
+### Kernel credential gate on the nurse risk channel
+
+The nurse proxy admits exactly one monitoring account to the patient risk
+channel. On every open, the resource manager asks the QNX microkernel for the
+caller's credentials (`iofunc_client_info_ext`) and compares the effective uid
+with that account. The kernel attaches these credentials to the message, so a
+client cannot supply or forge them. Any other caller gets EACCES before a
+byte is fetched, and that includes root unless root is the monitoring account.
+Each denial is logged with the caller's uid and pid. The channel's POSIX mode
+stays 0400, owned by the same account.
+
+`./risk_bridge nurse` defaults to its own uid. To dedicate an account, start
+the proxy as `./risk_bridge nurse <uid>` and run the nurse-display reader
+under that uid. Interactive shells and other local accounts are then refused
+at the kernel boundary, whatever the web gateway does. The loopback check
+boots a guest and verifies that root and uid 1001 are refused while uid 1000
+is served. The gate controls access to one path. It is not a full security
+policy: a compromised monitoring account can still read the channel.
+
 ## Open the monitoring displays
 
 ### Two simultaneous screens

@@ -34,6 +34,7 @@ io-sock
 ifconfig
 risk_bridge=../risk_bridge
 read_display=./read_display
+cred_check=./cred_check
 [perms=0400] /dev/sepsis/risk=./line
 [perms=0400] /bed/ca.pem=./bed/ca.pem
 [perms=0400] /bed/cert.pem=./bed/cert.pem
@@ -57,6 +58,7 @@ check={
     risk_bridge bed-display &
     cd /nurse
     risk_bridge nurse &
+    proxy=$!
     waitfor /net/bed_01/dev/sepsis/risk 4
     risk_bridge read && echo BRIDGE_OK
     risk_bridge nurse-display &
@@ -65,6 +67,12 @@ check={
     read_display bed && echo BEDSIDE_OK
     cd /nurse-view
     read_display nurse && echo STATION_OK
+    cd /nurse
+    kill $proxy
+    risk_bridge pause
+    risk_bridge nurse 1000 &
+    waitfor /net/bed_01/dev/sepsis/risk 4
+    cred_check
     echo MONITOR_COMPLETE
 }
 """
@@ -84,11 +92,15 @@ with tempfile.TemporaryDirectory(dir=build) as d:
         '@echo off\ncall "%USERPROFILE%\\qnx800\\qnxsdp-env.bat"\n'
         'qcc -Vgcc_ntox86_64 -std=c11 -D_QNX_SOURCE -Wall -Wextra -Werror '
         '../../tests/read_display.c -lssl -lcrypto -lsocket -o read_display || exit /b 1\n'
+        'qcc -Vgcc_ntox86_64 -std=c11 -D_QNX_SOURCE -Wall -Wextra -Werror '
+        '../../tests/cred_check.c -o cred_check || exit /b 1\n'
         'mkifs net.build net.ifs\n')
-    subprocess.run(["cmd.exe", "/d", "/q", "/c", "net.cmd"], cwd=folder, check=True)
+    subprocess.run(["cmd.exe", "/d", "/q", "/c", r".\net.cmd"], cwd=folder, check=True)
     log = run(mesh.parent / ".local_data/qemu-local/qemu-system-x86_64.exe", folder / "net.ifs")
     if log.count(json.dumps(data)) != 3 or not all(
-            k in log for k in ("BRIDGE_OK", "BEDSIDE_OK", "STATION_OK")):
+            k in log for k in ("BRIDGE_OK", "BEDSIDE_OK", "STATION_OK", "GATE_OK",
+                               "denied risk read uid 0 ", "denied risk read uid 1001 ")):
         print("\n".join(s for s in log.splitlines() if "icu_hour" not in s))
         raise SystemExit("bridge check failed")
     print("QNX io-sock loopback: nurse proxy and both display TLS payloads matched")
+    print("QNX credential gate: root and uid 1001 refused (EACCES), monitoring uid 1000 served")

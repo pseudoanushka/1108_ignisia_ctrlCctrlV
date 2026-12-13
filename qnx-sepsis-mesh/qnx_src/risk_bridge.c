@@ -11,6 +11,7 @@
 #include <poll.h>
 #include <signal.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
@@ -86,14 +87,36 @@ static int proxy_read(resmgr_context_t *ctx,io_read_t *msg,iofunc_ocb_t *ocb) {
     return _RESMGR_NPARTS(1);
 }
 
+/* Kernel credential gate. The microkernel reports the caller's effective uid
+ * with the open message; the client cannot supply or forge it. Only the
+ * monitoring account may open the patient risk channel. Even root is refused
+ * unless root is that account. Denials are logged with the caller's pid. */
+static uid_t monitor_uid;
+
+static int gated_open(resmgr_context_t *ctx,io_open_t *msg,iofunc_attr_t *handle,void *extra) {
+    struct _client_info *info=NULL;
+    if (iofunc_client_info_ext(ctx,msg->connect.ioflag,&info,0)!=EOK || !info) return EACCES;
+    uid_t uid=info->cred.euid;
+    pid_t pid=info->pid;
+    iofunc_client_info_ext_free(&info);
+    if (uid!=monitor_uid) {
+        fprintf(stderr,"risk_bridge: denied risk read uid %u pid %d\n",(unsigned)uid,(int)pid);
+        return EACCES;
+    }
+    return iofunc_open_default(ctx,msg,handle,extra);
+}
+
 static int nurse(void) {
     dispatch_t *d=dispatch_create();
     resmgr_connect_funcs_t connect;
     resmgr_io_funcs_t io;
     iofunc_attr_t attr;
     iofunc_func_init(_RESMGR_CONNECT_NFUNCS,&connect,_RESMGR_IO_NFUNCS,&io);
+    connect.open=gated_open;
     io.read=proxy_read;
     iofunc_attr_init(&attr,S_IFCHR|0400,NULL,NULL);
+    attr.uid=monitor_uid;
+    attr.gid=getgid();
     if (!d || resmgr_attach(d,NULL,REMOTE,_FTYPE_ANY,0,&connect,&io,&attr)<0) return 1;
     dispatch_context_t *ctx=dispatch_context_alloc(d);
     while (ctx && (ctx=dispatch_block(ctx))) dispatch_handler(ctx);
@@ -125,6 +148,16 @@ int main(int argc,char **argv) {
         int n=read(fd,line,CAP);
         close(fd);
         return n<1 || write(STDOUT_FILENO,line,n)!=n;
+    }
+    /* "nurse [uid]": the monitoring account, defaulting to the proxy's own uid. */
+    monitor_uid=getuid();
+    if (argc==3 && !strcmp(argv[1],"nurse")) {
+        char *end;
+        errno=0;
+        unsigned long uid=strtoul(argv[2],&end,10);
+        if (argv[2][0]<'0' || argv[2][0]>'9' || *end || errno || uid>0x7fffffffUL) return 2;
+        monitor_uid=(uid_t)uid;
+        argc=2;
     }
     if (argc!=2) return 2;
     int bedside=!strcmp(argv[1],"bed-display");
