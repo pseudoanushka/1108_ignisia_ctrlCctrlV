@@ -10,13 +10,15 @@ const vitals = [
     ["map", "Mean pressure", "mmHg", 0], ["resp", "Respiratory rate", "br/min", 0],
     ["temp", "Temperature", "°C", 1], ["lactate", "Lactate", "mmol/L", 1]
 ];
+// Each level has its own glyph and wording as well as colour, so it still
+// reads in greyscale or for a colour-blind viewer.
 const levels = {
     NORMAL: ["✓", "No current rule alert"], WARNING: ["!", "Warning"],
-    CRITICAL: ["!", "Critical alert"], UNKNOWN: ["?", "Incomplete assessment"]
+    CRITICAL: ["!!", "Critical alert"], UNKNOWN: ["?", "Incomplete assessment"]
 };
 const states = {
-    waiting: "Waiting for observations", unavailable: "Observations unavailable",
-    stale: "Observations paused"
+    waiting: ["…", "Waiting for observations"], unavailable: ["×", "Observations unavailable"],
+    stale: ["‖", "Observations paused"]
 };
 let historyRows = [], expires = 0, deadline;
 // Nurse sessions: the gateway is authoritative. Polling never extends the
@@ -104,9 +106,11 @@ function criteria(d, field, total) {
 }
 
 function paint(state, d = null) {
-    const [mark, headline] = d ? levels[d.alarm_level] : ["–", states[state]];
+    const [mark, headline] = d ? levels[d.alarm_level] : states[state];
     const alert = d?.active && !["WARNING", "CRITICAL"].includes(d.alarm_level);
     root.dataset.alarm = alert ? "warning" : d?.alarm_level.toLowerCase() ?? "offline";
+    root.dataset.feed = d ? "live" : state;
+    if (nurse) alarm(d);
     set("mark", alert ? "!" : mark);
     set("headline", (nurse ? "Bed 01 · " : "") + (alert ? "Active risk episode" : headline));
     set("detail", !d ? "No current measurements" :
@@ -117,7 +121,8 @@ function paint(state, d = null) {
     set("hour", d ? "ICU hour " + d.icu_hour : "ICU hour —");
     set("risk", pct(d?.ml_risk));
     set("episode", d?.ml_risk == null ? "Unavailable" : "Hourly estimate");
-    set("notification", d?.delivered ? "Notification recorded" : d?.active ? "Active episode" : "");
+    set("notification", episode?.acked ? "Critical alert acknowledged " + episode.acked :
+        d?.delivered ? "Notification recorded" : d?.active ? "Active episode" : "");
     for (const [key, , , precision] of vitals) {
         const value = d?.[key], card = byId(key);
         card.querySelector("b").textContent = format(value, precision);
@@ -169,22 +174,118 @@ async function activity() {
     } catch { /* the next poll reports an unreachable gateway */ }
 }
 
+// Critical alarm, nurse station only; the bedside stays silent so the patient's
+// room stays quiet. It is a notification, not a siren: one short burst when
+// Bed 01 enters CRITICAL, one reminder every two minutes while nobody has
+// acknowledged it, and silence from the first tap. Warnings never sound.
+const REMIND_MS = 120000, baseTitle = document.title;
+let audio = null, episode = null, reminder = 0;
+
+function soundState() {
+    const on = audio?.state === "running";
+    set("sound", on ? "Alarm sound on" : "Alarm sound off · tap to enable");
+    byId("sound").classList.toggle("off", !on);
+}
+
+function arm() {
+    // Browsers only start audio after a gesture on this page, so every tap re-arms.
+    try { audio ??= new AudioContext(); } catch { return; }
+    if (audio.state === "suspended") audio.resume().then(soundState, () => {});
+    soundState();
+}
+
+function burst() {
+    if (audio?.state !== "running") return;
+    // Five pulses in a 3 + 2 rhythm, the pattern used for high-priority medical
+    // alarms, lasting about 1.3 s. Soft attack and release, so it is not harsh.
+    const start = audio.currentTime + .05;
+    for (const at of [0, .2, .4, .9, 1.1]) {
+        const osc = audio.createOscillator(), gain = audio.createGain(), t = start + at;
+        osc.type = "triangle";
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0, t);
+        gain.gain.linearRampToValueAtTime(.2, t + .02);
+        gain.gain.setValueAtTime(.2, t + .12);
+        gain.gain.linearRampToValueAtTime(0, t + .16);
+        osc.connect(gain).connect(audio.destination);
+        osc.start(t);
+        osc.stop(t + .17);
+    }
+}
+
+function quiet() {
+    clearInterval(reminder);
+    byId("alarm")?.remove();
+    document.title = baseTitle;
+}
+
+async function acknowledge() {
+    if (!episode || episode.acked) return;
+    episode.acked = new Date().toTimeString().slice(0, 5);
+    quiet();
+    arm();
+    set("notification", "Critical alert acknowledged " + episode.acked);
+    try {
+        session(await fetch("/api/ack", {method: "POST", cache: "no-store",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({hour: episode.hour})}));
+    } catch { /* acknowledged on screen; the next poll reports an unreachable gateway */ }
+}
+
+function alarm(d) {
+    if (!d) return;  // paused or unreachable data neither raises nor clears an alarm
+    if (d.alarm_level !== "CRITICAL") {
+        if (episode) quiet();
+        episode = null;
+        return;
+    }
+    if (!episode) {
+        episode = {hour: d.icu_hour, acked: null};
+        const box = document.createElement("div"), mark = document.createElement("span"),
+            text = document.createElement("div"), title = document.createElement("strong"),
+            line = document.createElement("span"), ack = document.createElement("button");
+        box.id = "alarm";
+        box.className = "alarm";
+        box.setAttribute("role", "alert");
+        mark.className = "mark";
+        mark.setAttribute("aria-hidden", "true");
+        mark.textContent = "!!";
+        title.textContent = "Critical alert · Bed 01";
+        line.id = "alarmText";
+        ack.type = "button";
+        ack.textContent = "Acknowledge";
+        text.append(title, line);
+        box.append(mark, text, ack);
+        box.addEventListener("click", acknowledge);
+        document.body.append(box);
+        document.title = "‼ Critical · " + baseTitle;
+        burst();
+        reminder = setInterval(burst, REMIND_MS);
+    }
+    if (!episode.acked) set("alarmText", "ICU hour " + d.icu_hour + " · risk " + pct(d.ml_risk) + " · Tap to silence");
+}
+
 if (nurse) {
     // Built only on the nurse view so the bedside page has no controls at all.
     const box = document.createElement("div"), who = document.createElement("span"),
-        out = document.createElement("button");
+        sound = document.createElement("span"), out = document.createElement("button");
     box.className = "session";
     box.id = "session";
     box.hidden = true;
     who.id = "who";
+    sound.id = "sound";
+    sound.className = "sound";
     out.type = "button";
     out.id = "signout";
     out.textContent = "Sign out";
-    box.append(who, out);
+    box.append(who, sound, out);
     byId("clock").before(box);
+    arm();
     fetch("/api/session", {cache: "no-store"}).then(session).catch(() => {});
     for (const type of ["pointerdown", "keydown", "wheel", "touchstart"])
         addEventListener(type, activity, {passive: true});
+    for (const type of ["pointerdown", "keydown", "touchstart"])
+        addEventListener(type, arm, {passive: true});
     byId("signout").addEventListener("click", async () => {
         await fetch("/api/logout", {method: "POST", cache: "no-store",
             headers: {"Content-Type": "application/json"}, body: "{}"}).catch(() => {});

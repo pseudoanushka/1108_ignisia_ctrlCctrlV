@@ -74,6 +74,10 @@ def check_accounts(port):
     assert status == 200 and "HttpOnly" in cookie and "SameSite=Strict" in cookie, cookie
     session = cookie.split(";")[0]
     assert json.loads(check_http(port, "/api/session", 200, Cookie=session))["user"] == USER
+    # Alarm acknowledgements are attributed, so they need a live session.
+    assert post(port, "/api/ack", {"hour": 12})[0] == 401
+    assert post(port, "/api/ack", {"hour": "12"}, cookie=session)[0] == 400
+    assert post(port, "/api/ack", {"hour": 12}, cookie=session)[0] == 200
     assert post(port, "/api/logout", {}, cookie=session)[0] == 200
     check_http(port, "/api/observation", 401, Cookie=session)
     status, cookie, _ = post(port, "/api/login", {"user": USER, "password": PASSWORD})
@@ -151,6 +155,26 @@ def check(browser, role, guest):
             assert page.locator("#risk").inner_text() == f"{data['ml_risk']*100:.1f}%"
             assert page.evaluate("document.body.scrollWidth <= innerWidth")
             page.screenshot(path=build / (role + ".png"), full_page=True)
+            # Critical: the bedside escalates visually only; the nurse station
+            # raises one notification that a single tap silences for the episode.
+            peer.data = dict(data, alarm_level="CRITICAL")
+            expect(page.locator("html")).to_have_attribute("data-alarm", "critical", timeout=6000)
+            if role == "nurse":
+                expect(page.locator("#alarm")).to_be_visible(timeout=6000)
+                assert page.title().startswith("‼ Critical")
+                page.screenshot(path=build / "nurse-critical.png")
+                page.click("#alarm")
+                expect(page.locator("#alarm")).to_have_count(0)
+                expect(page.locator("#notification")).to_contain_text("acknowledged")
+                expect(page.locator("#sound")).to_have_text("Alarm sound on")
+            else:
+                page.screenshot(path=build / "bed-critical.png")
+            page.wait_for_timeout(2500)
+            assert not page.locator("#alarm").count() and not page.title().startswith("‼")
+            peer.data = data
+            expect(page.locator("html")).to_have_attribute("data-alarm", "warning", timeout=6000)
+            if role == "nurse":
+                expect(page.locator("#notification")).not_to_contain_text("acknowledged")
             page.set_viewport_size({"width":390, "height":844})
             assert page.evaluate("document.body.scrollWidth <= innerWidth")
             peer.data = dict(data, sample_ms_ago=99999999)

@@ -1,36 +1,74 @@
-:root{--f:"Segoe UI","Helvetica Neue",Arial,"Liberation Sans",sans-serif;--m:Consolas,"Liberation Mono",monospace;--crb:#d1001c;--wnb:#ffb000;--okb:#0a9f64;--tc:#6a5de0}
-/* Palette follows the clock. Alarm hues are fixed so red, amber and green mean the same all day. */
-[data-phase=morning]{--bg:#e4f7f2;--p:#fff;--ln:#b9e2d8;--tx:#0b2b33;--mu:#446a70;--ac:#00a19b;--hd:linear-gradient(90deg,#00a19b,#2bb673);--hdt:#fff;--hr:#0070c0;--mp:#c2410c;--sp:#007f86;--rs:#7a5c00;--crt:#c40018;--wnt:#8f4b00;--okt:#07744a;--sh:0 1px 4px rgba(0,90,80,.14)}
-[data-phase=day]{--bg:#ecf2f9;--p:#fff;--ln:#d0dbe8;--tx:#10263a;--mu:#51677b;--ac:#0b6bcb;--hd:linear-gradient(90deg,#0b5fb3,#1a86e0);--hdt:#fff;--hr:#0b5fb3;--mp:#b8410b;--sp:#00717a;--rs:#7a5c00;--crt:#c40018;--wnt:#8f4b00;--okt:#07744a;--sh:0 1px 4px rgba(10,50,100,.12)}
-[data-phase=evening]{--bg:#101b26;--p:#182836;--ln:#2a4256;--tx:#e6eef5;--mu:#9db3c3;--ac:#3cc7be;--hd:linear-gradient(90deg,#1a3750,#24566f);--hdt:#eaf3f8;--hr:#5cc8ff;--mp:#ffa15c;--sp:#6fe0d6;--rs:#ffd75e;--crt:#ff7a84;--wnt:#ffc247;--okt:#4fdca0;--sh:none}
-[data-phase=night]{--bg:#070c12;--p:#0d1620;--ln:#1b2a37;--tx:#bccad5;--mu:#7a8fa0;--ac:#5aa9c4;--hd:#0d1620;--hdt:#8fa4b5;--hr:#69b4dc;--mp:#d99a63;--sp:#5fb8b0;--rs:#cdb25a;--crt:#ff6a74;--wnt:#e3a93f;--okt:#4cbf8b;--sh:none}
+/*
+ * ICU display palette, built on five rules:
+ * 1. Calm baseline: a stable patient looks quiet. Chrome stays neutral and
+ *    colour is reserved for meaning, so alerts are not drowned out.
+ * 2. Arousal gradient: each level raises several channels together
+ *    (fill, saturation, edge weight, type weight, size, shape, motion), not hue alone.
+ * 3. Redundant encoding: each level has its own glyph, shape and words, so it
+ *    reads in greyscale and for red-green colour blindness. Text meets WCAG AA.
+ * 4. Circadian phases: evening and night cut luminance and blue light, but the
+ *    alarm levels keep their distance from the background, so CRITICAL is still
+ *    the brightest thing on a dark screen.
+ * 5. Semantics beyond danger: normal reads as trust (steady teal-green),
+ *    unknown as uncertainty (violet, dashed), stale as absence (grey, hatched).
+ */
+:root{--f:"Segoe UI","Helvetica Neue",Arial,"Liberation Sans",sans-serif}
+[data-phase=morning]{--bg:#eef5f3;--p:#fff;--ln:#cfe1dc;--tx:#102a2e;--mu:#4b6669;--ac:#0b7f7a;--hr:#0b5fa5;--mp:#b3460f;--sp:#00707a;--rs:#7a5a00;--ok:#1f6f55;--okbg:#f3faf7;--wn:#c27a00;--wnbg:#fff3d9;--wnt:#6a3d00;--cr:#c4142e;--crt:#b0102a;--cron:#fff;--un:#5b4fc4;--st:#66727d;--sh:0 1px 3px rgba(16,60,55,.10)}
+[data-phase=day]{--bg:#f2f5f8;--p:#fff;--ln:#d6dee7;--tx:#12263a;--mu:#50657a;--ac:#1d5fa6;--hr:#1d5fa6;--mp:#b3460f;--sp:#00707a;--rs:#7a5a00;--ok:#1f6f55;--okbg:#f4faf7;--wn:#c27a00;--wnbg:#fff1d4;--wnt:#663a00;--cr:#c4142e;--crt:#b0102a;--cron:#fff;--un:#5b4fc4;--st:#66727d;--sh:0 1px 3px rgba(18,38,58,.10)}
+[data-phase=evening]{--bg:#15181c;--p:#1d2228;--ln:#2f3740;--tx:#e4e6e8;--mu:#a3adb6;--ac:#6cc0b8;--hr:#7fb8e6;--mp:#f0a066;--sp:#6fd0c4;--rs:#e3c766;--ok:#6fcf9f;--okbg:#1a2520;--wn:#e0a030;--wnbg:#2d2410;--wnt:#f3c76b;--cr:#b3162c;--crt:#ff8a94;--cron:#fff;--un:#a49bf0;--st:#8b949c;--sh:none}
+[data-phase=night]{--bg:#0b0c0d;--p:#141516;--ln:#26282a;--tx:#bdb8b0;--mu:#8a847c;--ac:#8fa89f;--hr:#8aa9c0;--mp:#c99467;--sp:#79aaa2;--rs:#b9a46a;--ok:#74ad8e;--okbg:#131a16;--wn:#c18a2c;--wnbg:#221b0c;--wnt:#ddb064;--cr:#a3142a;--crt:#f07a84;--cron:#fff1f2;--un:#9089c8;--st:#78736c;--sh:none}
 *{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none!important}
 body{background:var(--bg);color:var(--tx);font:15px/1.4 var(--f);font-variant-numeric:tabular-nums}
 header,.brand,main,.charts,.card,.band,.risk,.heading,.summary,footer,.legend{display:flex}
-header{gap:14px;align-items:center;background:var(--hd);color:var(--hdt);padding:12px 2vw}
+/* Neutral chrome: the header is furniture, not a signal. */
+header{gap:14px;align-items:center;background:var(--p);color:var(--tx);border-bottom:1px solid var(--ln);padding:12px 2vw}
+header svg{color:var(--ac);flex:none}
 .brand{flex-direction:column;margin-right:auto;line-height:1.25}
-.brand span{font-size:13px;opacity:.95}
-h1{font-size:21px}
-.source{border:1px solid currentColor;border-radius:25px;padding:5px 13px;font-size:13px}
+.brand span{font-size:13px;color:var(--mu)}
+h1{font-size:20px;font-weight:600}
+.source{border:1px solid var(--ln);color:var(--mu);border-radius:25px;padding:5px 13px;font-size:13px}
 time{font-size:21px;font-weight:600}
 main{padding:16px 2vw 10px;min-height:calc(100dvh - 67px);gap:14px;flex-direction:column}
 .band,.card,.summary{background:var(--p);border:1px solid var(--ln);border-radius:14px;box-shadow:var(--sh)}
-.band{padding:12px 20px;align-items:center;gap:16px;border-left:7px solid currentColor;color:var(--mu)}
-.mark{font-size:24px;font-weight:700;border:2px solid;border-radius:50%;width:38px;text-align:center;flex:none}
-.band h2{font-size:21px}.band p{font-size:14px}.band strong{margin-left:auto;white-space:nowrap}
-[data-alarm=normal] .band{color:var(--okt)}
-[data-alarm=warning] .band{background:var(--wnb);color:#261900}
-[data-alarm=critical] .band{background:var(--crb);color:white}
-[data-alarm=unknown] .band{color:var(--tx);border-left-color:var(--tc)}
+
+/* Status band: one component, five intensities. */
+.band{padding:12px 20px;align-items:center;gap:16px;border-left:4px solid var(--st);color:var(--tx);transition:background .3s,border-color .3s}
+.band h2{font-size:20px;font-weight:600}.band p{font-size:14px;color:var(--mu)}.band strong{margin-left:auto;white-space:nowrap;font-weight:600}
+.mark{display:grid;place-items:center;width:40px;height:40px;flex:none;font-size:20px;font-weight:800;line-height:1;border:2px dashed var(--st);border-radius:10px;color:var(--st)}
+/* NORMAL: trust. Thin steady edge, outlined circle, no fill. */
+[data-alarm=normal] .band{border-left-color:var(--ok);background:var(--okbg)}
+[data-alarm=normal] .mark{border:2px solid var(--ok);border-radius:50%;color:var(--ok)}
+/* WARNING: attention. Tinted field, heavier edge, filled triangle. */
+[data-alarm=warning] .band{background:var(--wnbg);border-left:10px solid var(--wn)}
+[data-alarm=warning] .band h2{color:var(--wnt);font-weight:700}
+[data-alarm=warning] .band p,[data-alarm=warning] .band strong{color:var(--wnt)}
+[data-alarm=warning] .mark{border:0;border-radius:0;background:var(--wn);color:#1d1200;clip-path:polygon(50% 2%,100% 96%,0 96%);padding-top:12px;font-size:19px}
+/* CRITICAL: action. Saturated fill, largest type, octagon, brief pulse, frame around the screen. */
+[data-alarm=critical] .band{background:var(--cr);border:0;border-left:14px solid var(--cron);color:var(--cron);padding:16px 22px}
+[data-alarm=critical] .band h2{font-size:24px;font-weight:800}
+[data-alarm=critical] .band p,[data-alarm=critical] .band strong{color:var(--cron)}
+[data-alarm=critical] .mark{border:0;border-radius:0;background:var(--cron);color:var(--cr);width:46px;height:46px;font-size:22px;clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%);animation:pulse 1.4s ease-in-out 3}
+[data-alarm=critical] body::after{content:"";position:fixed;inset:0;border:5px solid var(--cr);pointer-events:none;z-index:5}
+/* UNKNOWN: uncertainty, not danger. Dashed violet. */
+[data-alarm=unknown] .band{border-left:6px dashed var(--un)}
+[data-alarm=unknown] .mark{border:2px dashed var(--un);border-radius:50%;color:var(--un)}
+/* No live data (waiting, paused, unreachable): absence. Hatched and grey. */
+[data-alarm=offline] .band{background:repeating-linear-gradient(135deg,var(--p) 0 12px,var(--bg) 12px 24px)}
+[data-feed=stale] .charts,[data-feed=stale] #vitals,[data-feed=unavailable] .charts,[data-feed=unavailable] #vitals{filter:saturate(.15);opacity:.7}
+@keyframes pulse{50%{transform:scale(1.18)}}
+
 .layout{display:grid;grid-template-columns:1.1fr 1fr;gap:14px;flex:1}
 .charts,.card{flex-direction:column;gap:12px;min-width:0}
 .card{padding:16px 18px;flex:1}
-h2{font-size:16px}
+h2{font-size:16px;font-weight:600}
 .heading,.summary,footer{justify-content:space-between;gap:8px;align-items:center}
 .heading span,footer,#empty,.risk span,.reading small{color:var(--mu);font-size:13px}
 .risk{align-items:center;gap:18px}
 .risk b{font-size:clamp(32px,3vw,50px);line-height:1;color:var(--ac)}
+/* The risk figure takes on the level's colour; its weight does not change, so it stays readable. */
+[data-alarm=warning] .risk b{color:var(--wnt)}
+[data-alarm=critical] .risk b,[data-alarm=critical] #notification{color:var(--crt);font-weight:700}
 .plot{position:relative;min-height:122px;flex:1}
 canvas{position:absolute;inset:0;width:100%;height:100%}
 .legend{gap:15px;flex-wrap:wrap}
@@ -38,10 +76,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 .legend span+span:before{border-top:3px dashed var(--mp)}
 #vitals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .reading{justify-content:space-between;border-left:5px solid var(--tone);gap:6px}
-.reading b{font-size:clamp(40px,4.7vw,88px);color:var(--tone);line-height:1.12;letter-spacing:-.025em}
+.reading b{font-size:clamp(40px,4.7vw,88px);color:var(--tone);line-height:1.12;letter-spacing:-.025em;font-weight:600}
 #hr{--tone:var(--hr)}#map{--tone:var(--mp)}#resp{--tone:var(--rs)}#o2sat{--tone:var(--sp)}
 #temp,#lactate{--tone:var(--tx)}
-.reading.missing{--tone:var(--mu)!important;border-left-color:var(--ln)}
+.reading.missing{--tone:var(--mu)!important;border-left:5px dashed var(--ln)}
 .summary{padding:14px 20px;flex-wrap:wrap;color:var(--mu)}
 .summary b{margin-left:8px;color:var(--tx)}
 .nurse{display:none}
@@ -50,26 +88,41 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 [data-view=nurse] .reading b{font-size:clamp(36px,3.5vw,70px)}
 table{border-collapse:collapse;text-align:right;line-height:1.3}
 th,td{padding:9px 4px;border-bottom:1px solid var(--ln)}
-th{color:var(--mu);font-size:13px}
+th{color:var(--mu);font-size:13px;font-weight:600}
 td:first-child,th:first-child{text-align:left}
-tbody tr:first-child{font-weight:bold;color:var(--ac)}
+tbody tr:first-child{font-weight:700;color:var(--ac)}
 #empty{text-align:center;margin:auto}
+
+/* Critical alarm notification (nurse station). It appears once per episode and
+   stays until tapped. Motion is a single slide-in, never a loop. */
+.alarm{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:10;display:flex;align-items:center;gap:16px;width:min(560px,calc(100vw - 28px));padding:14px 18px;background:var(--cr);color:var(--cron);border:2px solid var(--cron);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.35);cursor:pointer;animation:drop .25s ease-out}
+.alarm .mark{background:var(--cron);color:var(--cr);border:0;border-radius:0;clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%)}
+.alarm div{display:flex;flex-direction:column;margin-right:auto}
+.alarm strong{font-size:18px;font-weight:800}
+.alarm span{font-size:14px}
+.alarm button{font:700 14px var(--f);color:var(--cr);background:var(--cron);border:0;border-radius:10px;padding:10px 14px;cursor:pointer;white-space:nowrap}
+.alarm button:focus-visible{outline:3px solid var(--cron);outline-offset:3px}
+@keyframes drop{from{transform:translate(-50%,-30px);opacity:0}}
+
 /* Nurse session and sign-in */
-.session{display:flex;align-items:center;gap:10px;font-size:13px}
+.session{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mu)}
+.sound{border:1px solid var(--ln);border-radius:20px;padding:3px 10px}
+.sound.off{border-style:dashed;color:var(--wnt);background:var(--wnbg)}
 .session button,.signin button{font:600 14px var(--f);border-radius:9px;cursor:pointer}
-.session button{color:inherit;background:transparent;border:1px solid currentColor;padding:5px 12px}
-.idlewarn{background:var(--p);border:1px solid var(--ln);border-left:7px solid var(--tc);border-radius:14px;padding:10px 18px;font-weight:600}
+.session button{color:var(--tx);background:transparent;border:1px solid var(--ln);padding:5px 12px}
+.idlewarn{background:var(--p);border:1px solid var(--ln);border-left:7px solid var(--un);border-radius:14px;padding:10px 18px;font-weight:600}
 .gate{align-items:center;justify-content:center}
 .signin{flex:0 1 auto;width:min(420px,100%);gap:8px;padding:26px 28px}
 .signin h2{font-size:19px}
 .signin label{font-size:13px;color:var(--mu);margin-top:6px}
 .signin input{font:16px var(--f);color:var(--tx);background:var(--bg);border:1px solid var(--ln);border-radius:9px;padding:10px 12px}
 .signin input:focus,.signin button:focus-visible,.session button:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
-.signin button{margin-top:10px;color:#fff;background:var(--ac);border:0;padding:11px}
+.signin button{margin-top:10px;color:var(--p);background:var(--ac);border:0;padding:11px}
 .signin button:disabled{opacity:.55;cursor:wait}
 .hint{font-size:13px;color:var(--mu)}
 .error{color:var(--crt);font-weight:600;font-size:14px}
 .gate footer{width:min(720px,100%)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:1150px){
  [data-view=nurse] .layout{grid-template-columns:1fr 1fr}
  .nurse{grid-column:1/-1}
@@ -78,13 +131,14 @@ tbody tr:first-child{font-weight:bold;color:var(--ac)}
  .layout,[data-view=nurse] .layout{grid-template-columns:1fr}
  #vitals{grid-row:1;grid-template-columns:repeat(3,minmax(0,1fr))}
  .reading{padding:12px}.band{flex-wrap:wrap;gap:10px}
- .heading,footer{flex-wrap:wrap}.summary{align-items:start;flex-direction:column}
+ .heading,footer,header{flex-wrap:wrap}.summary{align-items:start;flex-direction:column}
 }
 @media(max-width:580px){
- header{gap:8px;flex-wrap:wrap;padding:10px 14px}header svg,.mark{display:none}
+ header{gap:8px;padding:10px 14px}header svg,.band .mark{display:none}
  .source{order:3;font-size:12px;border:0;padding:0;flex-basis:100%}
  #vitals{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  .band strong{margin:0}.card{padding:12px}.band{padding:12px}
  .reading b{font-size:36px}.reading h2{font-size:14px}
  main{padding:10px;gap:10px}
+ .alarm{gap:10px;padding:12px}.alarm button{padding:8px 10px}
 }

@@ -169,7 +169,7 @@ same command to reset a password.
   API returns 401. Polling never extends a session.
 - A session cookie is HttpOnly and SameSite=Strict, plus Secure over the
   HTTPS screens. The server keeps only a hash of each session token.
-- Sign-in, sign-out and activity requests must carry this display's own
+- Sign-in, sign-out, activity and alarm-acknowledgement requests must carry this display's own
   Origin and a JSON body.
 - Touch, pointer, wheel or keyboard input counts as activity. After 9 idle
   minutes the screen warns; at 10 it locks back to the sign-in page.
@@ -184,6 +184,51 @@ This sits above the kernel credential gate below. The gate decides which QNX
 process may read the risk channel; sign-in decides which person may view it.
 Accounts are local to one workstation. There is no central directory, no
 password recovery and no second factor.
+
+### Display colour and alarm design
+
+The screens follow five colour-psychology rules, documented at the top of
+frontend_stiched/icu.css:
+
+1. **Calm baseline.** The header and panels are neutral, and colour is kept
+   for meaning. A stable patient looks quiet, so an alert stands out.
+2. **Arousal gradient.** Each level raises several channels at once:
+   - NORMAL: thin steady edge and an outlined ✓ circle.
+   - WARNING: amber tint, heavier edge, bold type and a filled ! triangle.
+   - CRITICAL: saturated red fill, largest type, a !! octagon that pulses
+     three times, and a red frame around the screen.
+3. **Never colour alone.** Every level and state has its own glyph, shape and
+   wording, so it reads in greyscale and for colour-blind staff. Every text
+   pair meets WCAG AA in all four phases.
+4. **Circadian phases.** The palette follows the clock: morning
+   06:00–09:00, day 09:00–18:00, evening 18:00–22:00, and night. Evening and
+   night cut brightness and blue light, but the red alert stays the brightest
+   area on a dark screen. Pages load in the night palette, so the screen
+   never flashes bright at 3 a.m.
+5. **Meaning beyond danger.** Normal reads as trust (steady green-teal),
+   UNKNOWN as uncertainty (dashed violet), and missing, paused or unreachable
+   data as absence (grey, hatched, desaturated readings).
+
+The operating system's reduced-motion setting turns off all animation.
+
+**Critical alarm (nurse station only).** When Bed 01 enters CRITICAL, the
+nurse station shows a notification and plays one 1.3-second burst of five
+tones in the 3 + 2 rhythm used for high-priority medical alarms. It never
+rings continuously:
+
+- While nobody acknowledges it, the burst repeats once every two minutes.
+- One tap anywhere on the notification silences it for the rest of that
+  episode. The band then shows when it was acknowledged.
+- A new episode, after the patient has left CRITICAL, raises the alarm again.
+- Paused or unreachable data neither raises nor clears an alarm.
+- Each acknowledgement is posted to /api/ack and written to the audit log
+  with the nurse's user ID and the ICU hour, for example
+  `AUTH acknowledged-critical user=nurse.a icu_hour=12`.
+
+Warnings never sound. The bedside screen escalates visually only, which
+keeps the patient's room quiet and the bedside page free of controls.
+Browsers allow sound only after a tap on the page, so the header shows
+"Alarm sound off · tap to enable" until the first touch after sign-in.
 
 ### Two simultaneous screens
 

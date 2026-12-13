@@ -134,9 +134,9 @@ def add_user(path, user, password):
     os.replace(tmp, path)
 
 
-def audit(event, user):
+def audit(event, user, detail=""):
     shown = user if isinstance(user, str) and USER_ID.fullmatch(user) else "<invalid>"
-    print(f"{datetime.now().isoformat(timespec='seconds')} AUTH {event} user={shown}",
+    print(f"{datetime.now().isoformat(timespec='seconds')} AUTH {event} user={shown}{detail}",
           file=sys.stderr, flush=True)
 
 
@@ -306,7 +306,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         accounts = self.server.accounts
-        if not accounts or self.path not in ("/api/login", "/api/logout", "/api/activity"):
+        if not accounts or self.path not in ("/api/login", "/api/logout", "/api/activity", "/api/ack"):
             return self.reply(405)
         # State changes need an explicit same-origin Origin and a JSON body: a
         # cross-site form cannot produce either, and the cookie is SameSite=Strict.
@@ -334,6 +334,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(200, {"user": session[0], "idle_s": session[1]})
         if not isinstance(payload, dict):
             return self.json(400, {"error": "Invalid request."})
+        if self.path == "/api/ack":
+            # A critical alarm acknowledgement is a clinical action: it is
+            # attributed to the signed-in nurse and kept in the audit trail.
+            session = accounts.check(self.token(), touch=True)
+            if not session:
+                return self.json(401, {"state": "locked"})
+            hour = payload.get("hour")
+            if type(hour) is not int or not 0 <= hour <= 100000:
+                return self.json(400, {"error": "Invalid request."})
+            audit("acknowledged-critical", session[0], f" icu_hour={hour}")
+            return self.json(200, {"user": session[0], "idle_s": session[1]})
         try:
             token, user = accounts.login(payload.get("user"), payload.get("password"))
         except Denied as denied:
