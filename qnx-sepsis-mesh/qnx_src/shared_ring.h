@@ -10,7 +10,7 @@
 #define DEVICE "/dev/sepsis/"
 #define HOURS 12u
 typedef struct {
-    uint32_t patient_id, icu_hour;
+    uint32_t patient_id, icu_hour, replay_interval_ms;
     union {
         double fields[40];
         struct {

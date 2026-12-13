@@ -45,7 +45,7 @@ int main(int argc,char **argv) {
     if (fd<0) { perror("ingest"); return 1; }
     char line[4096];
     unsigned n=0;
-    vitals_sample_t v={.patient_id=1}; /* one pseudonymous encounter per boot */
+    vitals_sample_t v={.patient_id=1,.replay_interval_ms=(uint32_t)ceil(seconds*1000)};
     while (fgets(line,sizeof line,f)) {
         if (!strchr(line,'\n') && !feof(f)) return 2;
         line[strcspn(line,"\r\n")]=0;

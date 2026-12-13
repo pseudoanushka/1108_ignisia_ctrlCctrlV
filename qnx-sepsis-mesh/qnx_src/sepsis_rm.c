@@ -57,7 +57,7 @@ static int result(const prediction *p) {
 typedef struct {
     iofunc_ocb_t ocb;
     int used, len;
-    char body[2048];
+    char body[4096];
 } reader;
 static reader pool[32];
 static iofunc_ocb_t *reserve(resmgr_context_t *ctx, iofunc_attr_t *a) {
@@ -101,16 +101,36 @@ static int render(reader *r, int id) {
     }
     if (!bed.count) return snprintf(r->body,sizeof r->body,
         "{\"mode\":\"DETERMINISTIC_FALLBACK\",\"ring_count\":0,\"alarm_level\":\"UNKNOWN\",\"ml_risk\":null}\n");
-    return snprintf(r->body,sizeof r->body,
+    /* Render current measurements and ordered history in one dispatcher turn.
+     * Never join separately polled device reads across an hour boundary. */
+    char fields[6][40];
+    int n=snprintf(r->body,sizeof r->body,
         "{\"patient_id\":%u,\"icu_hour\":%u,\"mode\":\"%s\",\"ml_risk\":%s,"
         "\"sirs\":%d,\"sirs_known\":%d,\"qsofa\":%d,\"qsofa_known\":%d,"
         "\"shock_flag\":%s,\"alarm_level\":\"%s\",\"ring_count\":%u,\"wcet_us\":%llu,"
-        "\"sample_ms_ago\":%llu,\"active\":%s,\"delivered\":%s}\n",
+        "\"sample_ms_ago\":%llu,\"active\":%s,\"delivered\":%s,"
+        "\"replay_interval_ms\":%u,\"hr\":%s,\"o2sat\":%s,\"map\":%s,"
+        "\"resp\":%s,\"temp\":%s,\"lactate\":%s,\"history\":[",
         v->patient_id,v->icu_hour,fresh?"AI_EARLY_WARNING":"DETERMINISTIC_FALLBACK",
         number(fresh?last.score:NAN,value),rules.sirs,rules.sirs_known,rules.qsofa,rules.qsofa_known,
         rules.shock<0?"null":rules.shock?"1":"0",rules.level,bed.count,
         (unsigned long long)((max_ns+999)/1000),(unsigned long long)((t-sample_ns)/1000000),
-        fresh?(event.active?"true":"false"):"null",fresh?(event.delivered?"true":"false"):"null");
+        fresh?(event.active?"true":"false"):"null",fresh?(event.delivered?"true":"false"):"null",
+        v->replay_interval_ms,number(v->hr,fields[0]),number(v->o2sat,fields[1]),
+        number(v->map,fields[2]),number(v->resp,fields[3]),number(v->temp,fields[4]),
+        number(v->lactate,fields[5]));
+    if (n<0 || (size_t)n>=sizeof r->body) return -1;
+    for (unsigned i=0;i<bed.count;i++) {
+        unsigned j=(bed.write_idx+HOURS-bed.count+i)%HOURS;
+        const vitals_sample_t *h=&bed.samples[j];
+        double score=(i+1==bed.count && !fresh)?NAN:trend[j];
+        int k=snprintf(r->body+n,sizeof r->body-n,
+            "%s{\"icu_hour\":%u,\"ml_risk\":%s,\"hr\":%s,\"map\":%s}",
+            i?",":"",h->icu_hour,number(score,value),number(h->hr,fields[0]),number(h->map,fields[1]));
+        if (k<0 || (size_t)k>=sizeof r->body-n) return -1;
+        n+=k;
+    }
+    return n+snprintf(r->body+n,sizeof r->body-n,"]}\n");
 }
 
 static int read_device(resmgr_context_t *ctx,io_read_t *msg,iofunc_ocb_t *o) {

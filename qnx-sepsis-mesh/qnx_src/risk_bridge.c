@@ -16,7 +16,7 @@
 #include <unistd.h>
 
 #define REMOTE "/net/bed_01/dev/sepsis/risk"
-#define CAP 2048
+#define CAP 4096
 static SSL_CTX *tls;
 static struct sockaddr_in bed;
 

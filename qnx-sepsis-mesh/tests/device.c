@@ -9,11 +9,11 @@
 static void check(const char *path,const char *key) {
     int fd=open(path,O_RDONLY);
     assert(fd>=0);
-    char buf[2048]={0};
+    char buf[4096]={0};
     ssize_t n,total=0;
     while ((n=read(fd,buf+total,17))>0) {
         total+=n;
-        assert(total<2000);
+        assert(total<4079);
     }
     assert(!n && strstr(buf,key));
     close(fd);
@@ -51,6 +51,17 @@ int main(void) {
     check(DEVICE "risk","DETERMINISTIC_FALLBACK");
     assert(write(out,&p,sizeof p)==sizeof p);
     check(DEVICE "risk","AI_EARLY_WARNING");
+    for (unsigned i=3;i<=15;i++) {
+        v.icu_hour=v.iculos=i;
+        v.hr=70+i;
+        v.lactate=NAN;
+        v.replay_interval_ms=1000;
+        assert(write(fd,&v,sizeof v)==sizeof v);
+    }
+    check(DEVICE "risk","\"history\":[{\"icu_hour\":4,");
+    check(DEVICE "risk","\"hr\":85,");
+    check(DEVICE "risk","\"lactate\":null");
+    check(DEVICE "risk","\"ml_risk\":null");
     puts("DEVICE_OK");
     return 0;
 }
