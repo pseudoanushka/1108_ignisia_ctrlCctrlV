@@ -21,6 +21,8 @@ ldqnx-64.so.2
 devc-ser8250
 ksh
 plms
+sepsis_rm=./sepsis_rm
+device=./device
 components=./components
 [perms=0444] fixture=../../.local_data/monitor_synthetic.txt
 [perms=0444] expected=../../.local_data/monitor_expected.txt
@@ -28,5 +30,7 @@ components=./components
 check={
     components < /proc/boot/fixture
     plms -d /proc/boot/worker.conf && echo PLMS_OK
+    sepsis_rm &
+    device
     echo MONITOR_COMPLETE
 }

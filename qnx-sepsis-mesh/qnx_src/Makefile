@@ -8,6 +8,7 @@ all: $(OUT)/ml_predictor
 
 MODEL = ../../embedded/risk.c lgbm_model.c
 components: all
+	$(CC) $(CFLAGS) -I. ../tests/device.c -o $(OUT)/device
 	$(CC) $(CFLAGS) -I. -DRISK_MESH ../tests/components.c $(MODEL) -lm -o $(OUT)/components
 	cd $(OUT) && mkifs ../tests/components.build components.ifs
 
