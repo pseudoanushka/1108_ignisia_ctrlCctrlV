@@ -19,6 +19,8 @@
 #define CAP 4096
 static SSL_CTX *tls;
 static struct sockaddr_in bed;
+static const char *source="/dev/sepsis/risk";
+static const char *client_name="nurse-station.mesh";
 
 static int exchange(int fd,int server,char *line) {
     struct timeval timeout={2,0};
@@ -27,11 +29,11 @@ static int exchange(int fd,int server,char *line) {
     SSL *s=SSL_new(tls);
     int n=-1;
     if (!s || !SSL_set_fd(s,fd) ||
-        !SSL_set1_host(s,server?"nurse-station.mesh":"bed-01.mesh") ||
+        !SSL_set1_host(s,server?client_name:"bed-01.mesh") ||
         (server?SSL_accept(s):SSL_connect(s))!=1 ||
         SSL_get_verify_result(s)!=X509_V_OK) goto done;
     if (server) {
-        int dev=open("/dev/sepsis/risk",O_RDONLY);
+        int dev=open(source,O_RDONLY);
         if (dev<0) goto done;
         int len=read(dev,line,CAP);
         close(dev);
@@ -124,11 +126,22 @@ int main(int argc,char **argv) {
         close(fd);
         return n<1 || write(STDOUT_FILENO,line,n)!=n;
     }
-    if (argc!=2 || (strcmp(argv[1],"bed") && strcmp(argv[1],"nurse"))) return 2;
+    if (argc!=2) return 2;
+    int bedside=!strcmp(argv[1],"bed-display");
+    int station=!strcmp(argv[1],"nurse-display");
+    int display=bedside || station;
+    if (!display && strcmp(argv[1],"bed") && strcmp(argv[1],"nurse")) return 2;
+    if (display) {
+        /* Independent trust directory on each guest. No caller-selected path. */
+        if (chdir("display")) return 1;
+        client_name=station?"nurse-view.mesh":"bed-view.mesh";
+        if (station) source=REMOTE;
+    }
     signal(SIGPIPE,SIG_IGN);
     bed.sin_family=AF_INET;
-    bed.sin_port=htons(8443);
-    if (inet_pton(AF_INET,"10.0.0.1",&bed.sin_addr)!=1) return 1;
+    bed.sin_port=htons(display?9443:8443);
+    const char *ip=bedside?"192.168.56.10":station?"192.168.57.10":"10.0.0.1";
+    if (inet_pton(AF_INET,ip,&bed.sin_addr)!=1) return 1;
     tls=SSL_CTX_new(TLS_method());
     if (!tls || !SSL_CTX_set_min_proto_version(tls,TLS1_3_VERSION) ||
         !SSL_CTX_load_verify_locations(tls,"ca.pem",NULL) ||
@@ -136,5 +149,5 @@ int main(int argc,char **argv) {
         !SSL_CTX_use_PrivateKey_file(tls,"key.pem",SSL_FILETYPE_PEM) ||
         !SSL_CTX_check_private_key(tls)) { ERR_print_errors_fp(stderr); return 1; }
     SSL_CTX_set_verify(tls,SSL_VERIFY_PEER|SSL_VERIFY_FAIL_IF_NO_PEER_CERT,NULL);
-    return !strcmp(argv[1],"bed")?serve():nurse();
+    return !strcmp(argv[1],"nurse")?nurse():serve();
 }

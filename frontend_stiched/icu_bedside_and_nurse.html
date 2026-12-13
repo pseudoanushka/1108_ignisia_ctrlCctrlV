@@ -1,0 +1,53 @@
+﻿<!DOCTYPE html>
+<html lang="en" data-view="bed" data-phase="day" data-alarm="offline">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ICU · Bed 01</title>
+<link rel="stylesheet" href="/icu.css">
+<script defer src="/icu.js"></script>
+</head>
+<body>
+<header>
+  <svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+    <rect x="1.5" y="1.5" width="37" height="37" rx="11" opacity=".5"/>
+    <path d="M5 21h8l4-10 6 19 4-9h8" stroke-linejoin="round"/>
+  </svg>
+  <div class="brand"><h1 id="title">Bedside monitor</h1><span>Intensive care · Bed 01</span></div>
+  <div class="source">Recorded observations</div>
+  <time id="clock"></time>
+</header>
+<main>
+  <section class="band" role="status">
+    <div class="mark" aria-hidden="true" id="mark">–</div>
+    <div><h2 id="headline">Waiting for observations</h2><p id="detail">No current measurements</p></div>
+    <strong id="hour">ICU hour —</strong>
+  </section>
+  <div class="layout">
+    <section class="charts" aria-label="Hourly trends">
+      <article class="card">
+        <div class="heading"><h2>Sepsis risk estimate</h2><span id="episode">Unavailable</span></div>
+        <div class="risk"><b id="risk">—</b><span id="notification"></span></div>
+        <div class="plot"><canvas id="riskPlot" role="img" aria-label="Estimated risk by ICU hour"></canvas></div>
+      </article>
+      <article class="card">
+        <div class="heading"><h2>Circulation</h2><div class="legend"><span>HR · bpm</span><span>MAP · mmHg</span></div></div>
+        <div class="plot"><canvas id="vitalsPlot" role="img" aria-label="Heart rate and mean arterial pressure by ICU hour"></canvas></div>
+      </article>
+    </section>
+    <section id="vitals" aria-label="Latest measurements"></section>
+    <aside class="card nurse">
+      <div class="heading"><h2>Bed 01 history</h2><span>Last 12 hours</span></div>
+      <table aria-label="Hourly observations"><thead><tr><th>Hour</th><th>Risk</th><th>HR</th><th>MAP</th></tr></thead><tbody id="rows"></tbody></table>
+      <p id="empty">No observations available</p>
+    </aside>
+  </div>
+  <section class="summary" aria-label="Screening criteria">
+    <div>SIRS <b id="sirs">—</b></div>
+    <div>qSOFA <b id="qsofa">—</b></div>
+    <div>Shock flag <b id="shock">—</b></div>
+  </section>
+  <footer><span>— Measurement unavailable · Trends by ICU hour</span><span>Retrospective review only · Not for patient care</span></footer>
+</main>
+</body>
+</html>
