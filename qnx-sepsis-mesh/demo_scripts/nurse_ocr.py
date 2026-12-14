@@ -2,9 +2,9 @@
 
 No document files, provider calls, telemetry writes or patient database access.
 """
+from contextlib import closing
 import io
 import json
-import math
 import re
 import socket
 import sys
@@ -48,7 +48,6 @@ def extract(raw, media):
         image = ImageOps.exif_transpose(image).convert("RGB")
         image.thumbnail((2400, 2400))
         if engine is None:
-            import rapidocr
             from rapidocr import RapidOCR
             models = ROOT / ".local_data/nurse_deps/rapidocr/models"
             params = {"Global.log_level": "error", "Global.text_score": .35,
@@ -76,8 +75,8 @@ def extract(raw, media):
             if not 1 <= len(pdf) <= 5:
                 raise ValueError("PDF must contain one to five pages")
             for i in range(len(pdf)):
-                with pdf[i] as page:
-                    with page.get_textpage() as textpage:
+                with closing(pdf[i]) as page:
+                    with closing(page.get_textpage()) as textpage:
                         embedded = textpage.get_text_range()
                     if len(embedded.strip()) >= 30:
                         lines = [dict(text=line, confidence=None, review_required=True)
