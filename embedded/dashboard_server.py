@@ -72,7 +72,7 @@ class Handler(BaseHTTPRequestHandler):
         filename = STATIC.get(self.path.split("?")[0])
         if filename is None:
             return self.json(404, {"message": "Not found."})
-        raw = (ROOT/"frontend_stiched"/filename).read_bytes()
+        raw = (ROOT/"frontend_stiched"/"legacy"/filename).read_bytes()
         mime = {".html": "text/html", ".css": "text/css", ".js": "text/javascript"}
         self.send_response(200)
         self.send_header("Content-Type", mime[Path(filename).suffix] + "; charset=utf-8")
