@@ -73,7 +73,7 @@ check={
         '@echo off\ncall "%USERPROFILE%\\qnx800\\qnxsdp-env.bat"\n'
         'qcc -Vgcc_ntox86_64 -std=c11 -D_QNX_SOURCE -Wall -Wextra -Werror '
         '../tests/capture.c -o capture || exit /b 1\nmkifs capture.build capture.ifs\n')
-    subprocess.run(["cmd.exe", "/d", "/q", "/c", "capture.cmd"], cwd=build, check=True)
+    subprocess.run(["cmd.exe", "/d", "/q", "/c", r".\capture.cmd"], cwd=build, check=True)
     qemu = Path(os.environ.get("QNX_MESH_QEMU", local / "qemu-local/qemu-system-x86_64.exe"))
     log = run(qemu, build / "capture.ifs")
     data = json.loads(log.split("SNAPSHOT ")[1].splitlines()[0])
