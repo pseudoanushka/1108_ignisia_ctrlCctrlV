@@ -147,8 +147,9 @@ def check(browser, role, guest):
                 expect(page.locator("#who")).to_contain_text(USER, timeout=6000)
             expect(page.locator("#risk")).to_contain_text("%", timeout=6000)
             assert page.locator("html").get_attribute("data-view") == role
-            # Bedside is display-only; the nurse station adds only Sign out.
-            assert page.locator("button, input, select, form, a").count() == (role == "nurse")
+            # Bedside stays display-only. Research opens separately on the nurse view.
+            assert page.locator("button, input, select, form").count() == (role == "nurse")
+            assert page.locator("a#research").count() == (role == "nurse")
             assert page.locator("#session").is_visible() == (role == "nurse")
             assert page.locator(".nurse").is_visible() == (role == "nurse")
             assert page.locator("#rows tr").count() == (12 if role == "nurse" else 0)
@@ -163,6 +164,10 @@ def check(browser, role, guest):
                 expect(page.locator("#alarm")).to_be_visible(timeout=6000)
                 assert page.title().startswith("‼ Critical")
                 page.screenshot(path=build / "nurse-critical.png")
+                page.route("**/api/ack", lambda route: route.fulfill(status=503), times=1)
+                page.click("#alarm")
+                expect(page.locator("#alarm button")).to_contain_text("Retry")
+                expect(page.locator("#notification")).not_to_contain_text("acknowledged")
                 page.click("#alarm")
                 expect(page.locator("#alarm")).to_have_count(0)
                 expect(page.locator("#notification")).to_contain_text("acknowledged")
