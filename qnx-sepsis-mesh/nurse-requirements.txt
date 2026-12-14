@@ -1,0 +1,5 @@
+# Local OCR worker. The gateway also uses groq, python-dotenv and pypdf
+# from the repository requirements.
+rapidocr==3.10.1
+onnxruntime==1.32.0
+pypdfium2==5.15.2
