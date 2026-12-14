@@ -226,6 +226,7 @@ class Accounts:
 class Handler(BaseHTTPRequestHandler):
     server_version = "Monitor"
     sys_version = ""
+    session_cookie = "sid"
 
     def setup(self):
         super().setup()
@@ -270,10 +271,10 @@ class Handler(BaseHTTPRequestHandler):
             cookie = SimpleCookie(self.headers.get("Cookie", ""))
         except CookieError:
             return None
-        return cookie["sid"].value if "sid" in cookie else None
+        return cookie[self.session_cookie].value if self.session_cookie in cookie else None
 
     def cookie(self, value, max_age=None):
-        parts = [f"sid={value}", "Path=/", "HttpOnly", "SameSite=Strict"]
+        parts = [f"{self.session_cookie}={value}", "Path=/", "HttpOnly", "SameSite=Strict"]
         if max_age is not None:
             parts.append(f"Max-Age={max_age}")
         if self.server.tls:
