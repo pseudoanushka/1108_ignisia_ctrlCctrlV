@@ -27,6 +27,7 @@ yarn-error.log*
 .DS_Store
 .vscode/
 .idea/
+submission/
 
 # Custom ignores from previous file
 package-lock.json
