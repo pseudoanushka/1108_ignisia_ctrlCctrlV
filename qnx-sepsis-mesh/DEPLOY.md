@@ -28,7 +28,10 @@ The two-VM replay and actual fault injection are separate acceptance tests.
 Packaging creates four private folders under **qnx-sepsis-mesh/build/monitor**.
 Deploy bed_01 and nurse_station to QNX, bed_view and nurse_view to their
 respective display workstations. Ignore old build/deploy folders from earlier
-versions. Each invocation rotates all three independent CA pairs. Replace all
+versions. An existing installation is protected against accidental rotation.
+Use `python -B qnx-sepsis-mesh/demo_scripts/package.py --refresh-views`
+to update just the monitoring UI and its Python handler while preserving
+accounts and certificates. Explicit `--rotate` replaces all three CA pairs. Replace all
 four folders together. Test credentials expire after 30 days. Limit access to
 the unencrypted keys and use separate OS accounts or machines for the displays.
 No observations are bundled. An explicit PSV is required for replay.
@@ -116,6 +119,10 @@ On nurse_station run
 ```sh
 ifconfig em0 inet 10.0.0.2 netmask 255.255.255.0 up
 ifconfig em1 inet 192.168.57.10 netmask 255.255.255.0 up
+chmod 755 risk_bridge
+chown 2100:2100 display/key.pem
+chmod 600 display/key.pem key.pem
+chmod 644 ca.pem cert.pem display/ca.pem display/cert.pem
 sh start_nurse.sh
 ```
 
@@ -139,7 +146,12 @@ byte is fetched, and that includes root unless root is the monitoring account.
 Each denial is logged with the caller's uid and pid. The channel's POSIX mode
 stays 0400, owned by the same account.
 
-`./risk_bridge nurse` defaults to its own uid. To dedicate an account, start
+`start_nurse.sh` selects the dedicated numeric lab UID 2100. Both the
+readiness probe and display reader run with that UID. Reserve it for this
+purpose on the guest. Keep the internal key root-only, and allow UID 2100
+to read the display key. Restrict any copied archives containing keys to
+mode 600. Verify the path with `on -u 2100:2100 ./risk_bridge read`.
+The proxy launched directly with `./risk_bridge nurse` defaults to its own uid. To dedicate an account, start
 the proxy as `./risk_bridge nurse <uid>` and run the nurse-display reader
 under that uid. Interactive shells and other local accounts are then refused
 at the kernel boundary, whatever the web gateway does. The loopback check
@@ -163,7 +175,9 @@ python -B qnx-sepsis-mesh/build/monitor/nurse_view/display.py --add-user nurse.a
 The command prompts twice for a password of at least 10 characters. It
 writes users.json next to display.py, storing only a per-account salt and an
 scrypt hash. Packaging never includes users.json, and Git ignores it. Run the
-same command to reset a password.
+same command to reset a password. Restart both Windows gateways to reload
+the accounts. The research tab uses the same account list with independent
+sessions and a separate sign-out. Sign out on both tabs at shift change.
 
 - Without a session, the screen shows the sign-in page and the observation
   API returns 401. Polling never extends a session.
@@ -217,8 +231,9 @@ tones in the 3 + 2 rhythm used for high-priority medical alarms. It never
 rings continuously:
 
 - While nobody acknowledges it, the burst repeats once every two minutes.
-- One tap anywhere on the notification silences it for the rest of that
-  episode. The band then shows when it was acknowledged.
+- Tapping the notification sends an acknowledgement. Once the gateway
+  confirms it, the screen silences the episode and shows the time. A failed
+  request leaves the reminder active and offers a retry.
 - A new episode, after the patient has left CRITICAL, raises the alarm again.
 - Paused or unreachable data neither raises nor clears an alarm.
 - Each acknowledgement is posted to /api/ack and written to the audit log
@@ -278,11 +293,14 @@ from the repository root run
 
 ```powershell
 $env:NURSE_PROJECT_ROOT = (Get-Location).Path
-$env:PYTHONPATH = ".local_data/nurse_deps"
 python -B qnx-sepsis-mesh/demo_scripts/nurse_gateway.py
 ```
 
-Open the printed loopback URL on port 8769. The page serves
+Open **Research & OCR** from the signed-in nurse screen or visit the printed
+loopback URL on port 8769. Use the same nurse credentials to sign in again.
+The monitor continues polling in its own tab. The research service uses
+the local users.json from the nurse display folder. Its separate session
+is required for research questions and document uploads. The page serves
 frontend_stiched/nurse_assistant.html with its own CSS and JavaScript. The
 server enforces same-origin requests, a strict content security policy,
 no-store responses, an 8-request-per-minute limit and the upload size and
@@ -291,7 +309,13 @@ OCR returns lines, confidences and conservative candidate values, stores
 nothing and adds nothing to monitoring. For a private nurse interface append
 `--lan <private IPv4> --tls-folder <screens.py enrollment folder>` to bind
 with the enrolled nurse identity over mutual TLS. Without generation the
-gateway still returns retrieved source excerpts.
+gateway still returns retrieved source excerpts. For a fresh install, run
+`python -m pip install --target .local_data/nurse_deps -r qnx-sepsis-mesh/nurse-requirements.txt`
+from the repository root. The worker loads those local ONNX files explicitly.
+OCR results are transient. Clear the document after review. No OCR files or
+results are sent to the RAG provider. Only enter non-identifying research
+questions. The chatbot checks citation indices and displays the original
+passage, but the user still needs to verify that the passage supports the claim.
 
 ### Single local workstation per role
 
@@ -309,7 +333,7 @@ on their respective workstations. Create a nurse account first and sign in
 on the nurse station; see [Nurse station sign-in](#nurse-station-sign-in). HTML files require their gateway. The
 browser uses loopback HTTP only. The gateway authenticates the QNX guest via
 TLS. Local OS access is trusted. Do not expose or reverse-proxy the loopback
-ports. These are development displays without clinician accounts.
+ports. The bedside is device-trusted and nurse sign-in uses local demo accounts.
 
 The guest launchers start without a dataset. To replay one authorized Site A
 record from a separate bedside console after startup, run
