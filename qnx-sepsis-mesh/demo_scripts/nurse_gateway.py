@@ -8,24 +8,27 @@ a private LAN interface requires mutual TLS, like the monitoring displays.
 """
 import argparse
 import json
-import secrets
 import ssl
-import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from nurse_assistant import NurseAssistant
 from nurse_index import project_root
+from display import Accounts, Handler as AuthHandler
 
 ASSETS = {"/": ("nurse_assistant.html", "text/html"),
+          "/login": ("icu_login.html", "text/html"),
+          "/login.js": ("login.js", "text/javascript"),
+          "/icu.css": ("icu.css", "text/css"),
           "/nurse_assistant.css": ("nurse_assistant.css", "text/css"),
           "/nurse_assistant.js": ("nurse_assistant.js", "text/javascript")}
 UPLOAD_TYPES = ("application/pdf", "image/png", "image/jpeg", "image/webp")
 MAX_UPLOAD = 8 * 1024 * 1024
-MAX_QUESTION = 2000
 
 
-class Handler(BaseHTTPRequestHandler):
+class Handler(AuthHandler):
+    # Cookies span ports. Keep research and monitoring sessions independent.
+    session_cookie = "research_sid"
     server_version = "NurseGateway"
     sys_version = ""
 
@@ -36,7 +39,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def reply(self, status, body=b"", mime="text/plain"):
+    def reply(self, status, body=b"", mime="text/plain", cookie=None):
         if isinstance(body, str):
             body = body.encode("utf-8")
         self.send_response(status)
@@ -50,34 +53,45 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; "
                          "style-src 'self'; connect-src 'self'; img-src 'self' data:; "
                          "base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+        if cookie is not None:
+            self.send_header("Set-Cookie", cookie)
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
 
-    def json(self, status, payload):
-        self.reply(status, json.dumps(payload, allow_nan=False), "application/json")
+    def json(self, status, payload, cookie=None):
+        self.reply(status, json.dumps(payload, allow_nan=False), "application/json", cookie)
 
-    def same_origin(self):
-        host = f"{self.server.public_host}:{self.server.server_port}"
-        scheme = "https://" if self.server.tls else "http://"
-        return (self.headers.get_all("Host") == [host] and
-                self.headers.get("Origin") in (None, scheme + host) and
-                self.headers.get("Sec-Fetch-Site") in (None, "none", "same-origin"))
+    def allowed(self):
+        # A user opening the monitor's link crosses ports. Only the top-level
+        # document navigation may be same-site. API calls stay same-origin.
+        host, _ = self.origin()
+        return super().allowed() or (
+            self.command == "GET" and self.path == "/" and
+            self.headers.get_all("Host") == [host] and "Origin" not in self.headers and
+            self.headers.get("Sec-Fetch-Site") == "same-site" and
+            self.headers.get("Sec-Fetch-Mode") == "navigate" and
+            self.headers.get("Sec-Fetch-Dest") == "document")
 
     def read_body(self, limit):
         try:
             length = int(self.headers.get("Content-Length", ""))
         except ValueError:
             return None
-        if not 0 < length <= limit or self.headers.get("Transfer-Encoding"):
+        if (not 0 < length <= limit or self.headers.get("Transfer-Encoding")
+                or len(self.headers.get_all("Content-Length", [])) != 1):
             return None
         data = self.rfile.read(length)
         return data if len(data) == length else None
 
     def do_GET(self):
-        if not self.same_origin():
+        if not self.allowed():
             return self.reply(403)
-        if self.path in self.server.assets:
+        if self.path in ("/", "/api/session", "/icu.css", "/login.js"):
+            return super().do_GET()
+        if not self.server.accounts.check(self.token()):
+            return self.json(401, {"state": "locked"})
+        if self.path in self.server.assets and self.path != "/login":
             return self.reply(200, *self.server.assets[self.path])
         if self.path == "/api/status":
             return self.json(200, self.server.assistant.status())
@@ -86,13 +100,23 @@ class Handler(BaseHTTPRequestHandler):
     do_HEAD = do_GET
 
     def do_POST(self):
-        if not self.same_origin():
+        if not self.allowed() or self.headers.get_all("Origin") != [self.origin()[1]]:
             return self.reply(403)
-        if self.path == "/api/ask":
-            return self.handle_ask()
-        if self.path == "/api/extract":
-            return self.handle_extract()
-        return self.reply(404)
+        if self.path in ("/api/login", "/api/logout", "/api/activity"):
+            return super().do_POST()
+        if self.path not in ("/api/ask", "/api/extract"):
+            return self.reply(404)
+        if not self.server.accounts.check(self.token(), touch=True):
+            return self.json(401, {"state": "locked"})
+        assistant = self.server.assistant
+        ask = self.path == "/api/ask"
+        slot = assistant.chat_slot if ask else assistant.ocr_slot
+        if not slot.acquire(blocking=False):
+            return self.json(429, {"error": "A request is in progress. Try again shortly."})
+        try:
+            return self.handle_ask() if ask else self.handle_extract()
+        finally:
+            slot.release()
 
     def handle_ask(self):
         assistant = self.server.assistant
@@ -111,6 +135,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(400, {"error": str(error)})
         except (KeyError, TypeError, json.JSONDecodeError):
             return self.json(400, {"error": "Send a JSON body with a 'question' field."})
+        self.send_result(result)
+
+    def send_result(self, result):
+        if not self.server.accounts.check(self.token()):
+            return self.json(401, {"state": "locked"})
         self.json(200, result)
 
     def handle_extract(self):
@@ -127,7 +156,7 @@ class Handler(BaseHTTPRequestHandler):
             result = assistant.extract(raw, content_type)
         except ValueError as error:
             return self.json(400, {"error": str(error)})
-        self.json(200, result)
+        self.send_result(result)
 
     def do_PUT(self):
         self.reply(405)
@@ -160,18 +189,24 @@ def mutual_tls(folder):
     return ctx
 
 
-def make_server(assistant, assets_dir, address="127.0.0.1", port=8769, tls_folder=None):
+def make_server(assistant, assets_dir, address="127.0.0.1", port=8769, tls_folder=None, accounts=None):
     if address != "127.0.0.1" and tls_folder is None:
         raise ValueError("A LAN gateway requires mutual TLS enrollment (--tls-folder)")
     assets = {}
     for path, (filename, mime) in ASSETS.items():
         assets[path] = ((assets_dir / filename).read_bytes(), mime)
+    login, mime = assets["/login"]
+    assets["/login"] = (login.replace(b"monitor patients", b"open research tools")
+                        .replace(b"Monitoring console", b"Research library and OCR")
+                        .replace(b"Patient data stays hidden until you sign in", b"Separate research session"), mime)
+    users = Accounts(accounts or project_root() / "qnx-sepsis-mesh/build/monitor/nurse_view/users.json")
     tls = mutual_tls(tls_folder) if tls_folder else None
     server = GatewayServer((address, port), Handler)
     server.tls = tls
     server.public_host = address
     server.assets = assets
     server.assistant = assistant
+    server.accounts = users
     return server
 
 
