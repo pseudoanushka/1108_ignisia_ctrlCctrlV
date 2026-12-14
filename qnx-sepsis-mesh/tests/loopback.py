@@ -1,5 +1,6 @@
 """Exercise the compiled bridge in one diskless guest with temporary credentials."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -96,7 +97,8 @@ with tempfile.TemporaryDirectory(dir=build) as d:
         '../../tests/cred_check.c -o cred_check || exit /b 1\n'
         'mkifs net.build net.ifs\n')
     subprocess.run(["cmd.exe", "/d", "/q", "/c", r".\net.cmd"], cwd=folder, check=True)
-    log = run(mesh.parent / ".local_data/qemu-local/qemu-system-x86_64.exe", folder / "net.ifs")
+    qemu = Path(os.environ.get("QNX_MESH_QEMU", mesh.parent / ".local_data/qemu-local/qemu-system-x86_64.exe"))
+    log = run(qemu, folder / "net.ifs")
     if log.count(json.dumps(data)) != 3 or not all(
             k in log for k in ("BRIDGE_OK", "BEDSIDE_OK", "STATION_OK", "GATE_OK",
                                "denied risk read uid 0 ", "denied risk read uid 1001 ")):
