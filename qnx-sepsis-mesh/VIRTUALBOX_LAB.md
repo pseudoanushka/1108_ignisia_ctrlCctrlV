@@ -102,3 +102,28 @@ Remaining acceptance work: remote-device HTTPS enrollment on the current
 Wi-Fi address and manual fault injection. The development image's existing
 password authentication has not been hardened or replaced. This is transport
 and runtime acceptance on a bounded replay, not clinical validation.
+
+## Signed-in replay and nurse tools, 2026-12-15
+
+The newly deployed nurse bridge SHA-256 was
+`a46661d7a03eb5c1d42fdb33b444849405b92a58bfefc3314167d9065a9ca819`.
+The old executable and launcher were preserved on the guest. The lab uses
+UID 2100 for both the readiness probe and nurse display reader. Set the
+display key owner and permissions as shown in [DEPLOY.md](DEPLOY.md) when
+provisioning a new guest. Root and UID 1001 were both denied by the live
+proxy. UID 2100 read the snapshot successfully. The separate loopback
+test uses a disposable UID 1000.
+
+The repeat acceptance run used a disposable browser account and observed
+hours 1–12 on both feeds. Final histories matched the previous QNX reference,
+and stale clearing passed. See [the aggregate results](tests/live_mesh_acceptance_v02.json).
+The deployed login was then checked separately on the workstation. Research
+opened from the nurse screen, returned four cited points on imputation,
+and parsed a synthetic scanned PDF in memory. Both sign-outs were checked.
+The browser regression suite also exercised the retry after a failed alarm
+acknowledgement and the idle lock. No guest fault was injected.
+
+After a host restart, launch `demo_scripts/screens.py` and
+`demo_scripts/nurse_gateway.py` in separate processes. The research link
+uses port 8769 on the nurse display host. Restart both processes after a
+password change. The Windows lab login and guest OS identities are separate.
