@@ -24,8 +24,8 @@ plms
 sepsis_rm=./sepsis_rm
 device=./device
 components=./components
-[perms=0444] fixture=../../.local_data/monitor_synthetic.txt
-[perms=0444] expected=../../.local_data/monitor_expected.txt
+[perms=0444] fixture=../tests/fixtures/monitor_synthetic.txt
+[perms=0444] expected=../tests/fixtures/monitor_expected.txt
 [perms=0444] worker.conf=../demo_scripts/worker.conf
 [perms=0444] bed.sh=../demo_scripts/start_bed01.sh
 [perms=0444] nurse.sh=../demo_scripts/start_nurse.sh
