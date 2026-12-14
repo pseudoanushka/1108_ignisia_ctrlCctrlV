@@ -1,4 +1,5 @@
 """Stage private, per-VM development bundles. Run on the Windows host only."""
+import argparse
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import shutil
@@ -51,22 +52,40 @@ def pair(server, client, server_host, client_host):
         (folder / "key.pem").chmod(0o600)
 
 
+def refresh_view(role, viewer):
+    assets = ["icu_bedside_and_nurse.html", "icu.css", "icu.js"]
+    if role == "nurse":
+        assets += ["icu_login.html", "login.js"]
+    for file in assets:
+        shutil.copyfile(root / "frontend_stiched" / file, viewer / file)
+    shutil.copyfile(scripts / "display.py", viewer / "display.py")
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--refresh-views", action="store_true",
+                        help="Update only the display code, preserving credentials and guest files")
+    parser.add_argument("--rotate", action="store_true", help="Replace all existing development certificates")
+    args = parser.parse_args()
     dest = build / "monitor"
+    if args.refresh_views:
+        if args.rotate:
+            parser.error("Choose either refresh or rotation")
+        for role in ("bed", "nurse"):
+            viewer = dest / (role + "_view")
+            if (viewer / "role.txt").read_text().strip() != role:
+                parser.error("Unexpected display role")
+            refresh_view(role, viewer)
+        return
+    if dest.exists() and any(dest.iterdir()) and not args.rotate:
+        parser.error("Existing installation. Use --refresh-views for UI updates or --rotate for new keys.")
     bed, nurse = dest / "bed_01", dest / "nurse_station"
     pair(bed, nurse, "bed-01.mesh", "nurse-station.mesh")
     for role, folder in [("bed", bed), ("nurse", nurse)]:
         viewer = dest / (role + "_view")
         pair(folder / "display", viewer, role + "-display.mesh", role + "-view.mesh")
         (viewer / "role.txt").write_text(role, encoding="ascii")
-        assets = ["icu_bedside_and_nurse.html", "icu.css", "icu.js"]
-        if role == "nurse":
-            # Sign-in screen. Accounts (users.json) are created on the display
-            # workstation itself and never packaged.
-            assets += ["icu_login.html", "login.js"]
-        for file in assets:
-            shutil.copyfile(root / "frontend_stiched" / file, viewer / file)
-        shutil.copyfile(scripts / "display.py", viewer / "display.py")
+        refresh_view(role, viewer)
         files = ["risk_bridge"]
         if role == "bed":
             files += ["telemetry_sim", "sepsis_rm", "ml_predictor", "fault_probe",
