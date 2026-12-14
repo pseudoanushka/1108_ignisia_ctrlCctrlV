@@ -8,6 +8,8 @@ from contextlib import ExitStack
 from datetime import datetime, timezone
 import hashlib
 import json
+import secrets
+import tempfile
 from pathlib import Path
 import sys
 import threading
@@ -17,7 +19,7 @@ from playwright.sync_api import expect, sync_playwright
 
 mesh = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(mesh / "demo_scripts"))
-from display import make_server
+from display import add_user, make_server
 
 
 def main():
@@ -30,19 +32,33 @@ def main():
     completed = {}
     seen = {role: set() for role in ("bed", "nurse")}
     with sync_playwright() as p, ExitStack() as stack:
+        # Exercise the real login flow without reading or resetting operator credentials.
+        accounts = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=build))) / "users.json"
+        password = secrets.token_urlsafe(24)
+        add_user(accounts, "acceptance.test", password)
         browser = p.chromium.launch()
         stack.callback(browser.close)
         servers, pages = {}, {}
         for role in seen:
-            server = stack.enter_context(make_server(build / "monitor" / (role + "_view"), 0))
+            server = stack.enter_context(make_server(build / "monitor" / (role + "_view"), 0,
+                                                     accounts=accounts))
             threading.Thread(target=server.serve_forever, daemon=True).start()
             stack.callback(server.shutdown)
             servers[role] = server
             page = browser.new_page(viewport={"width": 1440, "height": 900})
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(f"http://127.0.0.1:{server.server_port}/")
+            if role == "nurse":
+                expect(page.locator("#loginForm")).to_be_visible()
+                assert not page.locator("#vitals").count()
+                page.fill("#user", "acceptance.test")
+                page.fill("#password", password)
+                page.click("#signin")
+                expect(page.locator("#who")).to_contain_text("acceptance.test")
+                expect(page.locator("#signout")).to_be_visible()
+            else:
+                assert page.locator("button, input, select, form, a").count() == 0
             assert page.locator("html").get_attribute("data-view") == role
-            assert page.locator("button, input, select, form, a").count() == 0
             pages[role] = page
         print("READY: both browser views connected to real QNX TLS feeds", flush=True)
         deadline = time.monotonic() + 180
