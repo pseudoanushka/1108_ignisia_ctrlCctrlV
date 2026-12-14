@@ -15,6 +15,7 @@
   </svg>
   <div class="brand"><h1>Research reference</h1><span>Nurse station · Reference library &amp; document reader</span></div>
   <div class="source" id="status">Checking library…</div>
+  <button id="signout" type="button">Sign out of research</button>
   <time id="clock"></time>
 </header>
 
@@ -30,6 +31,7 @@
     <section class="card" aria-label="Reference library">
       <div class="heading"><h2>Ask the reference library</h2><span id="libmeta">—</span></div>
       <form id="askForm" autocomplete="off">
+        <p class="muted small">Groq receives your question and matching passages. Leave out patient names and identifying details.</p>
         <label class="sr" for="question">Research question</label>
         <textarea id="question" name="question" rows="3" maxlength="2000"
           placeholder="e.g. Which vital signs give the earliest warning of sepsis onset?"></textarea>
@@ -47,13 +49,14 @@
 
     <!-- Local document OCR -->
     <section class="card" aria-label="Document reader">
-      <div class="heading"><h2>Read a document locally</h2><span class="muted">On-device OCR</span></div>
+      <div class="heading"><h2>Read a document locally</h2><span class="muted">Gateway OCR</span></div>
       <p class="muted small">PDF, PNG, JPEG or WebP, up to 8 MB and five pages. Processing
-        stays on this gateway. Nothing is stored, uploaded, or added to monitoring.</p>
+        stays on this gateway. Files are processed in memory and never sent to Groq.</p>
       <form id="ocrForm" autocomplete="off">
         <input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp">
         <div class="row">
           <button type="submit" id="ocrBtn" disabled>Extract text</button>
+          <button type="button" id="clearDoc">Clear document</button>
           <span id="ocrState" class="muted" aria-live="polite"></span>
         </div>
       </form>
