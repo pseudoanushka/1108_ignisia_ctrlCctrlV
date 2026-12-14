@@ -1,0 +1,76 @@
+{
+  "clinical_use": false,
+  "lightgbm": "4.6.0",
+  "numpy": "2.4.6",
+  "params": {
+    "objective": "binary",
+    "learning_rate": 0.05,
+    "max_depth": 5,
+    "num_leaves": 24,
+    "min_data_in_leaf": 100,
+    "max_bin": 63,
+    "lambda_l2": 2.0,
+    "feature_fraction": 0.85,
+    "seed": 73,
+    "deterministic": true,
+    "force_col_wise": true,
+    "num_threads": 2,
+    "verbosity": -1,
+    "histogram_pool_size": 128
+  },
+  "rounds": 100,
+  "feature_sha256": "5f90ec426ddf3dbd2e34f1befd7333b957e7087d10e970478a4853ab5b1d056e",
+  "preprocessing": "522 features, abs(x)<1e-10 to zero, float32, NaN preserved",
+  "splits": {
+    "train": {
+      "records": 14257,
+      "rows": 556515,
+      "positives": 11962,
+      "inventory_sha256": "c2406ca8d582aad303de2a90da70ab6ae90d15c1234f66e51773f07fc440bfbd"
+    },
+    "calibration": {
+      "records": 2979,
+      "rows": 114849,
+      "positives": 2461,
+      "inventory_sha256": "3b1f3ec5114ca05129523e5f1ffa811f284893677b8db4874a08581c102dc00e"
+    },
+    "tune": {
+      "records": 3100,
+      "rows": 118851,
+      "positives": 2713,
+      "inventory_sha256": "7e08ae53d031c26ca0ecc5357e4a6c707360f8945f0c43b7cfc0d66a1a694a89"
+    }
+  },
+  "model_sha256": "e23dcf284db2738b341d359d4e8f2478b6bf1c5f414d1f6b941f7b89fac29290",
+  "export": {
+    "trees": 100,
+    "nodes": 4472
+  },
+  "tune_record_balanced": {
+    "prevalence": 0.035635019347260405,
+    "auroc": 0.8203350994651513,
+    "average_precision": 0.16662065770106305,
+    "brier": 0.031946665548077416,
+    "log_loss": 0.12861497637009822,
+    "discrimination_unavailable_reason": null
+  },
+  "tune_raw_threshold_005": {
+    "observed_utility": -594.7777777777774,
+    "best_utility": 2010.7222222222217,
+    "inaction_utility": -2608.2222222222217,
+    "normalized_utility": 0.43591008046571494,
+    "records": 3100
+  },
+  "host_parity": "rows 118851, state bytes 6944, max errors raw 1.11022302463e-16 calibrated 2.22044604925e-16",
+  "files_sha256": {
+    "build-trees.cmd": "6f56c76bee707e776ef98efa6185698a4cb51400bb02ce7f41c9df8749ebbca4",
+    "calibration.json": "c75cf92621a9de6a678547e3937bdd11497d15f1a4181e5a04cbae1238e1961b",
+    "check.c": "4d393e84e1d6ecb2584f2572e988b18b4bf3cb619801f57bf7b220d9acdacd89",
+    "model.txt": "e23dcf284db2738b341d359d4e8f2478b6bf1c5f414d1f6b941f7b89fac29290",
+    "risk.c": "9a8fe7957f0d650998b46693bbf4623ebcd532405a4ab537155ccaaf008c37a2",
+    "risk.h": "690484b050de9615a1751faf2b7759c52229a47c4a6d0fe8dd2f961a79d93d50",
+    "trees.inc": "395d0dfdf0fa627c60f4e624435b1e17cc8467475adf123962d0869f9a42ce6d"
+  },
+  "manifest_sha256": "4eb25da6ff2c225a3413350f212e278994d8d0a36e3719da8f5b4f1c84c93b1b",
+  "source_manifest_sha256": "170f446db21f01d8a357ff2b879fab81176af90f0f964f588bc2913ac4938bcc"
+}
