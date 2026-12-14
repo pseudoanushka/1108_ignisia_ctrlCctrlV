@@ -22,8 +22,39 @@
   }
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
 
+  let locked = false, lockAt = Date.now() + 600000, lastActivity = 0;
+  function lock() {
+    if (locked) return;
+    locked = true;
+    document.body.replaceChildren();
+    location.replace("/");
+  }
+  const post = {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"};
+  $("signout").onclick = async () => {
+    document.body.replaceChildren();
+    try { await api("/api/logout", post); } finally { lock(); }
+  };
+  async function refresh(touch) {
+    try {
+      const result = await api(touch ? "/api/activity" : "/api/session", touch ? post : {});
+      lockAt = Date.now() + result.idle_s * 1000;
+    } catch { lock(); }
+  }
+  for (const type of ["keydown", "pointerdown", "wheel"]) {
+    addEventListener(type, () => {
+      if (Date.now() >= lockAt) return lock();
+      if (Date.now() - lastActivity < 30000) return;
+      lastActivity = Date.now();
+      refresh(true);
+    }, {passive: true});
+  }
+  refresh(false);
+  setInterval(() => { if (Date.now() >= lockAt) lock(); }, 1000);
+  addEventListener("pageshow", e => { if (e.persisted) lock(); });
+
   async function api(path, options) {
     const res = await fetch(path, Object.assign({ cache: "no-store" }, options));
+    if (res.status === 401) lock();
     let data = null;
     try { data = await res.json(); } catch (_) { /* fall through */ }
     if (!res.ok) {
@@ -78,8 +109,8 @@
     if (data.message) answer.appendChild(el("div", "msg", data.message));
     (data.points || []).forEach((p) => {
       const card = el("div", "point");
-      const map = { S1: "Source 1", S2: "Source 2", S3: "Source 3", S4: "Source 4", S5: "Source 5" };
-      card.appendChild(el("div", "ref", map[p.source_id] || p.source_id));
+      const source = data.sources.find(s => s.id === p.source_id);
+      card.appendChild(el("div", "ref", source ? `[${source.id}] ${source.file} · p. ${source.page}` : p.source_id));
       card.appendChild(el("div", null, p.text));
       if (p.evidence) card.appendChild(el("blockquote", null, p.evidence));
       answer.appendChild(card);
@@ -108,6 +139,17 @@
 
   // ---- Local document OCR ----
   const fileInput = $("file");
+  let processing;
+  function clearDocument() {
+    processing?.abort();
+    processing = null;
+    fileInput.value = "";
+    $("ocrBtn").disabled = true;
+    $("ocrState").textContent = "";
+    clear($("ocrResult"));
+  }
+  $("clearDoc").onclick = clearDocument;
+  addEventListener("pagehide", clearDocument);
   const TYPES = {
     pdf: "application/pdf", png: "image/png", jpg: "image/jpeg",
     jpeg: "image/jpeg", webp: "image/webp",
@@ -118,6 +160,9 @@
     return TYPES[ext] || null;
   }
   fileInput.addEventListener("change", () => {
+    processing?.abort();
+    processing = null;
+    clear($("ocrResult"));
     $("ocrBtn").disabled = !fileInput.files.length;
     $("ocrState").textContent = "";
   });
@@ -137,6 +182,8 @@
       result.appendChild(el("div", "msg warn", "Upload must be between 1 byte and 8 MB."));
       return;
     }
+    const request = new AbortController();
+    processing = request;
     $("ocrBtn").disabled = true;
     $("ocrState").textContent = "Reading locally…";
     try {
@@ -144,14 +191,19 @@
         method: "POST",
         headers: { "Content-Type": type },
         body: file,
+        signal: request.signal,
       });
-      renderOcr(data);
+      if (request === processing) renderOcr(data);
     } catch (err) {
+      if (request !== processing) return;
       clear(result);
       result.appendChild(el("div", "msg warn", err.message));
     } finally {
-      $("ocrBtn").disabled = false;
-      $("ocrState").textContent = "";
+      if (request === processing) {
+        processing = null;
+        fileInput.value = "";
+        $("ocrState").textContent = "";
+      }
     }
   });
 
@@ -188,7 +240,7 @@
       }
       result.appendChild(card);
     });
-    if (!data.pages || !data.pages.length) {
+    if (!data.pages?.some(page => page.lines?.length)) {
       result.appendChild(el("div", "msg", "No readable text was found."));
     }
   }
