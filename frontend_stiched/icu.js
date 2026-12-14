@@ -158,6 +158,7 @@ function clock() {
 
 function session(response) {
     if (response.status === 401) return lock();
+    if (!response.ok) throw Error("Session request failed");
     return response.json().then(s => {
         lockAt = Date.now() + s.idle_s * 1000;
         set("who", "Signed in · " + s.user);
@@ -169,7 +170,7 @@ async function activity() {
     if (Date.now() - lastTouch < 60000) return;
     lastTouch = Date.now();
     try {
-        session(await fetch("/api/activity", {method: "POST", cache: "no-store",
+        await session(await fetch("/api/activity", {method: "POST", cache: "no-store",
             headers: {"Content-Type": "application/json"}, body: "{}"}));
     } catch { /* the next poll reports an unreachable gateway */ }
 }
@@ -220,16 +221,25 @@ function quiet() {
 }
 
 async function acknowledge() {
-    if (!episode || episode.acked) return;
-    episode.acked = new Date().toTimeString().slice(0, 5);
-    quiet();
+    if (!episode || episode.acked || episode.pending) return;
+    const current = episode;
+    current.pending = true;
     arm();
-    set("notification", "Critical alert acknowledged " + episode.acked);
     try {
-        session(await fetch("/api/ack", {method: "POST", cache: "no-store",
+        const response = await fetch("/api/ack", {method: "POST", cache: "no-store",
             headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({hour: episode.hour})}));
-    } catch { /* acknowledged on screen; the next poll reports an unreachable gateway */ }
+            body: JSON.stringify({hour: current.hour}), signal: AbortSignal.timeout(5000)});
+        if (response.status === 401) return lock();
+        await session(response);
+        if (episode !== current) return;
+        current.acked = new Date().toTimeString().slice(0, 5);
+        quiet();
+        set("notification", "Critical alert acknowledged " + current.acked);
+    } catch {
+        if (episode === current) byId("alarm").querySelector("button").textContent = "Retry acknowledgement";
+    } finally {
+        current.pending = false;
+    }
 }
 
 function alarm(d) {
@@ -278,10 +288,16 @@ if (nurse) {
     out.type = "button";
     out.id = "signout";
     out.textContent = "Sign out";
-    box.append(who, sound, out);
+    const research = document.createElement("a");
+    research.id = "research";
+    research.href = location.protocol + "//" + location.hostname + ":8769/";
+    research.target = "_blank";
+    research.rel = "noopener noreferrer";
+    research.textContent = "Research & OCR";
+    box.append(who, sound, research, out);
     byId("clock").before(box);
     arm();
-    fetch("/api/session", {cache: "no-store"}).then(session).catch(() => {});
+    fetch("/api/session", {cache: "no-store"}).then(session).catch(lock);
     for (const type of ["pointerdown", "keydown", "wheel", "touchstart"])
         addEventListener(type, activity, {passive: true});
     for (const type of ["pointerdown", "keydown", "touchstart"])
