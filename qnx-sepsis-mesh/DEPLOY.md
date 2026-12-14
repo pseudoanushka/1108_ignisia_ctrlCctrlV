@@ -6,8 +6,12 @@ All target programs are C11. No training data or credentials go into Git.
 
 ## Build on Windows
 
-Use the existing local synthetic monitor fixtures, QEMU, QNX SDP 8.0 and
-Python with cryptography installed. In PowerShell from the repository root run
+For a disposable build and QEMU demonstration, start with the
+[submission guide](../submission/README.md). The following steps create
+deployment bundles instead. The synthetic component fixtures ship under
+`tests/fixtures/`. Use QNX SDP 8.0, Python with cryptography and QEMU.
+Set `$env:QNX_MESH_QEMU` to the full path of `qemu-system-x86_64.exe`
+unless it is installed under `.local_data/qemu-local/`. In PowerShell from the repository root run
 
 ```powershell
 New-Item -ItemType Directory -Force qnx-sepsis-mesh/build | Out-Null
@@ -44,8 +48,9 @@ No observations are bundled. An explicit PSV is required for replay.
 
 All three links use mutual TLS 1.3. Only the internal nurse proxy fetches
 the bedside snapshot. The nurse display reads that proxy through its own
-network. There is no path in the display API to request a different bed,
-trigger a replay, acknowledge an alarm or change a parameter.
+network. The signed-in nurse can acknowledge a critical alarm on the
+workstation. This does not change QNX episode state. The display API cannot
+switch beds, trigger replay or change model parameters.
 
 ## VirtualBox preparation
 
