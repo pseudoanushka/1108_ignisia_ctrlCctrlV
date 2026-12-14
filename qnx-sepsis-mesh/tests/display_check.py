@@ -177,7 +177,8 @@ def check(browser, role, guest):
             page.wait_for_timeout(2500)
             assert not page.locator("#alarm").count() and not page.title().startswith("‼")
             peer.data = data
-            expect(page.locator("html")).to_have_attribute("data-alarm", "warning", timeout=6000)
+            restored = "warning" if data["active"] else data["alarm_level"].lower()
+            expect(page.locator("html")).to_have_attribute("data-alarm", restored, timeout=6000)
             if role == "nurse":
                 expect(page.locator("#notification")).not_to_contain_text("acknowledged")
             page.set_viewport_size({"width":390, "height":844})
