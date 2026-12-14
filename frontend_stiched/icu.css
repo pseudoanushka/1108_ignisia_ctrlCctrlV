@@ -105,7 +105,8 @@ tbody tr:first-child{font-weight:700;color:var(--ac)}
 @keyframes drop{from{transform:translate(-50%,-30px);opacity:0}}
 
 /* Nurse session and sign-in */
-.session{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mu)}
+.session{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:13px;color:var(--mu)}
+.session a{color:var(--ac);font-weight:600;text-underline-offset:3px}
 .sound{border:1px solid var(--ln);border-radius:20px;padding:3px 10px}
 .sound.off{border-style:dashed;color:var(--wnt);background:var(--wnbg)}
 .session button,.signin button{font:600 14px var(--f);border-radius:9px;cursor:pointer}
