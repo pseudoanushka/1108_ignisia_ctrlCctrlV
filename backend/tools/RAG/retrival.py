@@ -11,7 +11,6 @@ load_dotenv()
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 MODEL_ID = "openai/gpt-oss-120b" # upgraded model for complex medical generation
-<<<<<<< HEAD
 COLLECTION_NAME = "ICU_RAG"
 CHROMA_DB_PATH = Path(__file__).resolve().parents[2] / "chroma_db"
 
@@ -20,11 +19,6 @@ if not CHROMA_DB_PATH.exists():
         f"Local Chroma index not found at {CHROMA_DB_PATH}. "
         "From the backend folder, run: python -m tools.RAG.indexing"
     )
-=======
-QDRANT_URL = os.getenv("QDRANT_URL","http://localhost:6366")
-# COLLECTION_NAME = "ICU_RAG"
-COLLECTION_NAME="Medical_Rag"
->>>>>>> 97f5504a3e513d86713dbd9158c0642b141a7b25
 
 # Embeddings
 embedding_model = HuggingFaceEmbeddings(
@@ -69,11 +63,7 @@ def generate_search_queries(report: str):
     """
     res = client.chat.completions.create(
         messages=[{"role": "user", "content": prompt}],
-<<<<<<< HEAD
         model="openai/gpt-oss-20b",
-=======
-        model="qwen/qwen3.8-27b",
->>>>>>> 97f5504a3e513d86713dbd9158c0642b141a7b25
         temperature=0.1,
         max_tokens=100
     )
