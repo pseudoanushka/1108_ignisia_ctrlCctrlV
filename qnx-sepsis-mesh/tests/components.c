@@ -2,8 +2,12 @@
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/utsname.h>
 
 int main(void) {
+    struct utsname guest;
+    assert(uname(&guest)==0);
+    printf("GUEST %s %s %s\n",guest.sysname,guest.release,guest.machine);
     static sepsis_ring_t ring;
     static bed_snapshot b, copy;
     vitals_sample_t v={.patient_id=1,.gcs=NAN};
