@@ -16,7 +16,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--qemu", type=Path, help="Path to qemu-system-x86_64.exe")
     parser.add_argument("--browser", action="store_true", help="Also check the two display roles with Chromium")
-    parser.add_argument("--screenshots", type=Path, help="New folder for two synthetic browser screenshots")
+    parser.add_argument("--screenshots", type=Path, help="New folder for the synthetic browser screenshots")
     args = parser.parse_args()
     if args.screenshots and (not args.browser or args.screenshots.exists()):
         parser.error("--screenshots requires --browser and a new output directory")
@@ -62,9 +62,10 @@ def main():
             run("tests/screens_check.py")
             if args.screenshots:
                 args.screenshots.mkdir(parents=True)
-                for role in ("bed", "nurse"):
-                    shutil.copyfile(mesh / "build" / (role + ".png"),
-                                    args.screenshots / (role + ".png"))
+                # Normal views, the nurse sign-in, and the critical alarm state
+                # that the browser test injects on the synthetic replay.
+                for shot in sorted((mesh / "build").glob("*.png")):
+                    shutil.copyfile(shot, args.screenshots / shot.name)
     print("PASS | QNX 8 components, inference, TLS and reader permissions" +
           (" plus browser checks" if args.browser else ""))
 
